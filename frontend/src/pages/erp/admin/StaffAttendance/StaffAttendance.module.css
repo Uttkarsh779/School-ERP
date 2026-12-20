@@ -1,0 +1,270 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.toolbarGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.banner {
+  padding: 0.7rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  background: var(--erp-bg, #f4f6f9);
+  border: 1px solid var(--erp-border, #e1e5ea);
+}
+
+.bannerWarn {
+  background: #fff7e6;
+  border-color: #f5d48c;
+}
+
+.bannerInfo {
+  background: #eef4ff;
+  border-color: #c9d8f5;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.2fr) auto minmax(220px, 1.6fr);
+  gap: 0.75rem 1rem;
+  align-items: center;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--erp-border, #e9ecf0);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.rowDirty {
+  background: linear-gradient(90deg, rgba(255, 196, 0, 0.08), transparent 60%);
+}
+
+.who {
+  min-width: 0;
+}
+
+.who strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.muted {
+  font-size: 0.8rem;
+  color: var(--erp-text-muted);
+}
+
+.statusGroup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.statusBtn {
+  min-width: 2.6rem;
+  height: 2.1rem;
+  padding: 0 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--erp-border, #d6dbe1);
+  background: #fff;
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: var(--erp-text-muted);
+  cursor: pointer;
+}
+
+.statusBtn:hover {
+  border-color: var(--erp-primary-600);
+  color: var(--erp-text);
+}
+
+.s_PRESENT {
+  background: #e7f6ee;
+  border-color: #6cc497;
+  color: #17683f;
+}
+.s_LATE,
+.s_HALF_DAY {
+  background: #fff4df;
+  border-color: #f0b952;
+  color: #8a5a00;
+}
+.s_ABSENT {
+  background: #fde8e8;
+  border-color: #ec8d8d;
+  color: #a12525;
+}
+.s_LEAVE {
+  background: #e8f0fd;
+  border-color: #8fb0ea;
+  color: #234f9c;
+}
+.s_DUTY {
+  background: #efe9fb;
+  border-color: #b49de6;
+  color: #55309b;
+}
+
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.extras input[type="time"],
+.extras input[type="text"],
+.extras select {
+  height: 2.1rem;
+  border: 1px solid var(--erp-border, #d6dbe1);
+  border-radius: 6px;
+  padding: 0 0.5rem;
+  font: inherit;
+  font-size: 0.85rem;
+  background: #fff;
+}
+
+.extras input[type="text"] {
+  flex: 1;
+  min-width: 120px;
+}
+
+.check {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--erp-text-muted);
+}
+
+.stickyBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid var(--erp-border, #e1e5ea);
+  border-radius: 10px;
+  box-shadow: 0 -4px 14px rgba(15, 30, 50, 0.06);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  font-size: 0.8rem;
+  color: var(--erp-text-muted);
+}
+
+/* Monthly grid */
+.gridWrap {
+  overflow-x: auto;
+  border: 1px solid var(--erp-border, #e1e5ea);
+  border-radius: 8px;
+}
+
+.grid {
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  min-width: 100%;
+}
+
+.grid th,
+.grid td {
+  border: 1px solid var(--erp-border, #e9ecf0);
+  padding: 0.3rem 0.25rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.grid thead th {
+  background: var(--erp-bg, #f4f6f9);
+  font-weight: 700;
+  position: sticky;
+  top: 0;
+}
+
+.grid .nameCol {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: #fff;
+  min-width: 160px;
+  z-index: 1;
+}
+
+.grid thead .nameCol {
+  background: var(--erp-bg, #f4f6f9);
+  z-index: 2;
+}
+
+.offCell {
+  background: #f1f2f4;
+  color: #9aa2ad;
+}
+
+.dayHead {
+  cursor: pointer;
+}
+
+.dayHead:hover {
+  color: var(--erp-primary-700);
+}
+
+.c_P {
+  color: #17683f;
+}
+.c_L,
+.c_HD {
+  color: #8a5a00;
+  background: #fff8ea;
+}
+.c_A {
+  color: #a12525;
+  background: #fdeeee;
+  font-weight: 700;
+}
+.c_D {
+  color: #55309b;
+}
+.c_LV {
+  color: #234f9c;
+  background: #eef3fd;
+}
+
+.sumCol {
+  font-weight: 700;
+  background: #fafbfc;
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}

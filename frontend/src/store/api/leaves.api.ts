@@ -22,7 +22,9 @@ export interface LeaveRequest {
   decidedBy: string | null;
   student: { id: number; name: string; rollNo: string; admissionNo: string; classSection: string | null } | null;
   staff: { id: number; name: string; category: string } | null;
+  leaveType?: { id: number; code: string; name: string } | null;
   attendanceMarked?: number;
+  attendanceCleared?: number;
 }
 
 export const leavesApi = erpApi.injectEndpoints({
@@ -42,20 +44,21 @@ export const leavesApi = erpApi.injectEndpoints({
       transformResponse: (res: ApiEnvelope<LeaveRequest[]>) => res.data,
       providesTags: ["Leave"],
     }),
-    applyLeave: builder.mutation<LeaveRequest, { fromDate: string; toDate: string; reason: string }>({
+    applyLeave: builder.mutation<LeaveRequest, { fromDate: string; toDate: string; reason: string; leaveTypeId?: number }>({
       query: (body) => ({ url: "leaves", method: "POST", body }),
       transformResponse: (res: ApiEnvelope<LeaveRequest>) => res.data,
       invalidatesTags: ["Leave"],
     }),
-    cancelLeave: builder.mutation<LeaveRequest, number>({
-      query: (id) => ({ url: `leaves/${id}/cancel`, method: "PATCH" }),
+    // Pending: own request. Approved staff leave: own before it starts, or the office with a reason.
+    cancelLeave: builder.mutation<LeaveRequest, { id: number; reason?: string }>({
+      query: ({ id, reason }) => ({ url: `leaves/${id}/cancel`, method: "PATCH", body: { reason } }),
       transformResponse: (res: ApiEnvelope<LeaveRequest>) => res.data,
-      invalidatesTags: ["Leave"],
+      invalidatesTags: ["Leave", "Dashboard", "StaffAttendance", "Payroll", "Substitution"],
     }),
-    decideLeave: builder.mutation<LeaveRequest, { id: number; approved: boolean; note?: string }>({
+    decideLeave: builder.mutation<LeaveRequest, { id: number; approved: boolean; note?: string; leaveTypeId?: number }>({
       query: ({ id, ...body }) => ({ url: `leaves/${id}/decision`, method: "PATCH", body }),
       transformResponse: (res: ApiEnvelope<LeaveRequest>) => res.data,
-      invalidatesTags: ["Leave", "Attendance", "Dashboard"],
+      invalidatesTags: ["Leave", "Attendance", "Dashboard", "StaffAttendance", "Payroll", "Substitution"],
     }),
   }),
 });

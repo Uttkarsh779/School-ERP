@@ -7,6 +7,7 @@ import { VitePWA } from "vite-plugin-pwa";
 // tunnel only the frontend port is public, so API calls are forwarded to the backend.
 // Used by `npm run dev` and by `npm run pwa:test` (production build + preview, for the PWA).
 const devAccess = {
+  host: "0.0.0.0",
   allowedHosts: [".ngrok-free.dev", ".ngrok-free.app", ".ngrok.io", ".ngrok.app"],
   proxy: { "/api": { target: "http://localhost:5000", changeOrigin: true } },
 };

@@ -20,6 +20,8 @@ export const PERMISSIONS = {
   "students.edit": [SA, AD], // admit, edit, photos, logins, mark left
   "staff.view": [SA, AD, PR], // staff create/edit stay Super Admin only
   "leaves.manage": [SA, AD, PR], // every leave request; approve or reject
+  staffAttendance: [SA, AD, PR], // staff attendance register (entered from the paper register)
+  payroll: [SA], // salaries, payroll rules, monthly payroll, payments
   "admissions.view": [SA, AD, PR, AC], // applications from the website and the office
   "admissions.manage": [SA, AD, PR], // stages, tests, details, open/close (fee amounts: Super Admin; admitting: students.edit)
   "admissions.fee": [SA, AD, AC], // record a registration fee paid at the counter
@@ -33,6 +35,7 @@ export const PERMISSIONS = {
   "academics.edit": [SA, AD, PR], // classes, subjects, subject teachers, timetable
   "classes.delete": [SA],
   attendance: [SA, AD, PR], // mark and correct any class, reports
+  substitution: [SA, AD, PR], // daily cover for absent teachers
   homework: [SA, AD, PR],
   "exams.coordinate": [SA, AD, PR], // plus teachers ticked "Exam coordinator" (exams/permissions.ts)
   "exams.publish": [SA, PR],

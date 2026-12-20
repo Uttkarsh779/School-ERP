@@ -58,6 +58,7 @@ interface IStaff {
   photoUrl?: string | null;
   address?: string | null;
   isExamCoordinator?: boolean; // may plan exams, date sheets, admit cards, lock marks
+  isSubstitutionInCharge?: boolean; // may arrange daily substitution (cover)
   employeeCode?: string | null;
   gender?: Gender | null;
   dob?: string | null;

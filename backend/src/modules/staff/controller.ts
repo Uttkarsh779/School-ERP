@@ -71,7 +71,7 @@ export const postStaff = async (req: CustomRequest, res: Response): Promise<void
 };
 
 export const patchStaff = async (req: CustomRequest, res: Response): Promise<void> => {
-  const { name, email, qualifications, contact, staffCategory, isExamCoordinator } = req.body;
+  const { name, email, qualifications, contact, staffCategory, isExamCoordinator, isSubstitutionInCharge } = req.body;
   const details = parseStaffDetails(req.body);
   const staff = await updateStaff(
     Number(req.params.id),
@@ -79,6 +79,7 @@ export const patchStaff = async (req: CustomRequest, res: Response): Promise<voi
       name, email, qualifications, contact, staffCategory, details,
       loginRole: parseLoginRole(req.body.loginRole, { allowSuperAdmin: true }),
       isExamCoordinator: typeof isExamCoordinator === "boolean" ? isExamCoordinator : undefined,
+      isSubstitutionInCharge: typeof isSubstitutionInCharge === "boolean" ? isSubstitutionInCharge : undefined,
     },
     req.user!.id
   );

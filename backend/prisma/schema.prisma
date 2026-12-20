@@ -195,6 +195,7 @@ model TimetableSlot {
   staffId        Int?
   staff          Staff?       @relation(fields: [staffId], references: [id])
   room           String?
+  substitutions  Substitution[]
 
   @@unique([classSectionId, dayOfWeek, periodNumber])
 }
@@ -211,6 +212,7 @@ model Staff {
   contact  String?
   photoUrl String? // profile photo (Cloudinary), set by the staff member
   isExamCoordinator Boolean @default(false) // may plan exams, date sheets, admit cards, lock marks
+  isSubstitutionInCharge Boolean @default(false) // may arrange daily substitution (cover)
   address  String?
 
   // HR details, kept by the office (prisma/staff_details.sql). employeeCode is printed on
@@ -238,6 +240,11 @@ model Staff {
   assignmentsCreated    Assignment[]
   leaveRequests         LeaveRequest[]
   inventoryIssues       InventoryDoc[]
+  staffAttendance       StaffAttendance[]
+  salaries              StaffSalary[]
+  payslips              Payslip[]
+  substitutionsAbsent   Substitution[]        @relation("SubstitutionAbsent")
+  substitutionsCovered  Substitution[]        @relation("SubstitutionCover")
 
   @@map("teachers")
 }
@@ -1259,6 +1266,9 @@ model LeaveRequest {
   decidedAt         DateTime?
   decisionNote      String?
   createdAt         DateTime    @default(now())
+  // Staff leave only: CL, LWP ... (prisma/staff_payroll.sql)
+  leaveTypeId       Int?
+  leaveType         StaffLeaveType? @relation(fields: [leaveTypeId], references: [id])
 
   @@index([studentId])
   @@index([staffId])
@@ -1921,4 +1931,207 @@ model AdmissionEvent {
   createdAt     DateTime             @default(now())
 
   @@index([applicationId])
+}
+
+// ---------------------------------------------------------------------------
+// Staff attendance, payroll and daily substitution (prisma/staff_payroll.sql).
+// The Super Admin sets every rule; the defaults come from the school's teacher contract.
+// User ids below are plain columns (foreign keys in SQL) to keep the User model small.
+// ---------------------------------------------------------------------------
+
+// CL, LWP ... daysPerYear null = no limit. maxAtOnce = most working days in one request.
+model StaffLeaveType {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique
+  name        String
+  daysPerYear Decimal? @db.Decimal(5, 1)
+  isPaid      Boolean  @default(true)
+  maxAtOnce   Int?
+  isActive    Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  leaveRequests LeaveRequest[]
+  attendance    StaffAttendance[]
+}
+
+// One row per staff member per day, entered by the office from the paper register.
+// status PRESENT | LATE | HALF_DAY | ABSENT | LEAVE | DUTY (on school duty elsewhere, paid).
+// source OFFICE (later DEVICE for a biometric import).
+model StaffAttendance {
+  id             Int             @id @default(autoincrement())
+  staffId        Int
+  staff          Staff           @relation(fields: [staffId], references: [id])
+  date           DateTime        @db.Date
+  status         String
+  leaveTypeId    Int?
+  leaveType      StaffLeaveType? @relation(fields: [leaveTypeId], references: [id])
+  leaveRequestId Int?
+  inTime         String?
+  outTime        String?
+  lateFine       Boolean         @default(false) // late on a special day without a valid reason
+  note           String?
+  source         String          @default("OFFICE")
+  markedByUserId Int
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @default(now()) @updatedAt
+
+  @@unique([staffId, date])
+  @@index([date])
+}
+
+// The Super Admin's payroll rules. One row, id 1.
+//  payDayBasis MONTH_DAYS (days in the month) | THIRTY | WORKING_DAYS: divides the monthly
+//  salary to get the value of one day. latesPerDay: every N late marks = 1 day, taken from
+//  lateLeaveTypeId if any is left, otherwise unpaid (0 = off). unmarkedAs PRESENT | ABSENT.
+model PayrollSetting {
+  id                Int      @id @default(1)
+  staffSundayOff    Boolean  @default(true)
+  staffOffSaturdays Int[]    @default([2])
+  payDayBasis       String   @default("MONTH_DAYS")
+  latesPerDay       Int      @default(3)
+  lateLeaveTypeId   Int?
+  lateFineAmount    Decimal  @default(100) @db.Decimal(10, 2)
+  reportingTime     String   @default("07:30")
+  leavingTime       String   @default("14:30")
+  workHoursPerDay   Decimal  @default(8) @db.Decimal(4, 1)
+  payFromDay        Int      @default(10)
+  payToDay          Int      @default(20)
+  unmarkedAs        String   @default("PRESENT")
+  updatedAt         DateTime @default(now()) @updatedAt
+}
+
+// kind EARNING | DEDUCTION. calc FIXED (amount per person in StaffSalary) | PERCENT of
+// BASIC or GROSS (capped at maxAmount). prorate: reduced for unpaid days.
+model SalaryComponent {
+  id        Int      @id @default(autoincrement())
+  name      String
+  kind      String
+  calc      String   @default("FIXED")
+  percent   Decimal? @db.Decimal(6, 3)
+  percentOf String?
+  maxAmount Decimal? @db.Decimal(10, 2)
+  prorate   Boolean  @default(true)
+  isBasic   Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+// A person's monthly amounts per FIXED component ({ "<componentId>": amount }), with history:
+// the latest effectiveFrom on or before a month's last day applies.
+model StaffSalary {
+  id              Int      @id @default(autoincrement())
+  staffId         Int
+  staff           Staff    @relation(fields: [staffId], references: [id])
+  effectiveFrom   DateTime @db.Date
+  amounts         Json     @default("{}")
+  note            String?
+  createdByUserId Int
+  createdAt       DateTime @default(now())
+
+  @@unique([staffId, effectiveFrom])
+}
+
+// Hold the salary for these dates and pay it in releaseMonth (YYYY-MM). E.g. summer
+// vacation held to December. staffCategories empty = everyone.
+model SalaryHoldRule {
+  id              Int      @id @default(autoincrement())
+  name            String
+  fromDate        DateTime @db.Date
+  toDate          DateTime @db.Date
+  releaseMonth    String
+  staffCategories String[] @default([])
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  holds SalaryHold[]
+}
+
+// One per month (YYYY-MM). DRAFT can be recalculated and adjusted; FINALIZED locks the
+// month's staff attendance and records holds and releases.
+model PayrollRun {
+  id                Int       @id @default(autoincrement())
+  month             String    @unique
+  status            String    @default("DRAFT")
+  note              String?
+  createdByUserId   Int
+  finalizedAt       DateTime?
+  finalizedByUserId Int?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @default(now()) @updatedAt
+
+  payslips Payslip[]
+}
+
+// data = snapshot of every line and the attendance summary as calculated.
+// adjustments = [{ label, amount, kind: ADD | DEDUCT }] entered by the Super Admin.
+model Payslip {
+  id              Int        @id @default(autoincrement())
+  runId           Int
+  run             PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  staffId         Int
+  staff           Staff      @relation(fields: [staffId], references: [id])
+  data            Json       @default("{}")
+  gross           Decimal    @default(0) @db.Decimal(12, 2)
+  totalDeductions Decimal    @default(0) @db.Decimal(12, 2)
+  net             Decimal    @default(0) @db.Decimal(12, 2)
+  adjustments     Json       @default("[]")
+  withheld        Boolean    @default(false)
+  withheldReason  String?
+  paidOn          DateTime?  @db.Date
+  paymentMode     String?
+  paymentRef      String?
+  paidByUserId    Int?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @default(now()) @updatedAt
+
+  holds    SalaryHold[] @relation("HoldFrom")
+  releases SalaryHold[] @relation("HoldReleasedIn")
+
+  @@unique([runId, staffId])
+  @@index([staffId])
+  @@index([paidOn])
+}
+
+model SalaryHold {
+  id                Int             @id @default(autoincrement())
+  payslipId         Int
+  payslip           Payslip         @relation("HoldFrom", fields: [payslipId], references: [id], onDelete: Cascade)
+  staffId           Int
+  ruleId            Int?
+  rule              SalaryHoldRule? @relation(fields: [ruleId], references: [id])
+  label             String
+  amount            Decimal         @db.Decimal(12, 2)
+  fromMonth         String
+  releaseMonth      String
+  releasedPayslipId Int?
+  releasedPayslip   Payslip?        @relation("HoldReleasedIn", fields: [releasedPayslipId], references: [id])
+  createdAt         DateTime        @default(now())
+
+  @@index([staffId, releaseMonth])
+}
+
+// Who covers an absent teacher's period on a date. Record only (no extra pay).
+model Substitution {
+  id                Int           @id @default(autoincrement())
+  date              DateTime      @db.Date
+  timetableSlotId   Int? // cleared if the period is later deleted from the timetable; the row stays
+  timetableSlot     TimetableSlot? @relation(fields: [timetableSlotId], references: [id], onDelete: SetNull)
+  periodNumber      Int // copy of the period, class and subject at the time (history survives timetable changes)
+  classLabel        String
+  subjectName       String?
+  absentStaffId     Int
+  absentStaff       Staff         @relation("SubstitutionAbsent", fields: [absentStaffId], references: [id])
+  substituteStaffId Int
+  substituteStaff   Staff         @relation("SubstitutionCover", fields: [substituteStaffId], references: [id])
+  note              String?
+  createdByUserId   Int
+  createdAt         DateTime      @default(now())
+
+  @@unique([date, timetableSlotId])
+  @@index([substituteStaffId, date])
 }

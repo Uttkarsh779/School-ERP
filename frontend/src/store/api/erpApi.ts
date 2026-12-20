@@ -44,6 +44,9 @@ export const erpApi = createApi({
     "Backup",
     "Privacy",
     "ExamResult",
+    "StaffAttendance",
+    "Payroll",
+    "Substitution",
   ],
   endpoints: () => ({}),
 });

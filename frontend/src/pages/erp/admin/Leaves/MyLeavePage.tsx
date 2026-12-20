@@ -11,7 +11,7 @@ const MyLeavePage = () => {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
       <PageHeader title="My Leave" subtitle="Apply for leave and see your requests" />
-      <ApplyLeaveCard
+      <ApplyLeaveCard staff
         who="yourself"
         hint={role === "PRINCIPAL" ? "Your request goes to the Super Admin." : "Your request goes to the Principal or the office."}
       />

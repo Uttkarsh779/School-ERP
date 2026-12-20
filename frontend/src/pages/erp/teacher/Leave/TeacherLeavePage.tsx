@@ -34,7 +34,7 @@ const TeacherLeavePage = () => {
         </Card>
       ) : (
         <>
-          <ApplyLeaveCard who="yourself" hint="Your request goes to the Principal or the office." />
+          <ApplyLeaveCard staff who="yourself" hint="Your request goes to the Principal or the office." />
           <Card title="My requests">{mineLoading ? <Spinner /> : <LeaveTable rows={mine} mode="mine" />}</Card>
         </>
       )}

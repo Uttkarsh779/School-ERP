@@ -142,7 +142,7 @@ export const createStaff = async (data: {
 
 export const updateStaff = async (
   id: number,
-  data: { name?: string; email?: string; qualifications?: string; contact?: string; staffCategory?: any; loginRole?: Role; details?: StaffDetails; isExamCoordinator?: boolean },
+  data: { name?: string; email?: string; qualifications?: string; contact?: string; staffCategory?: any; loginRole?: Role; details?: StaffDetails; isExamCoordinator?: boolean; isSubstitutionInCharge?: boolean },
   actorId: number
 ) => {
   const details = data.details ?? {};
@@ -151,6 +151,7 @@ export const updateStaff = async (
   const updateData: Prisma.StaffUpdateInput = {
     ...details,
     ...(data.isExamCoordinator !== undefined ? { isExamCoordinator: data.isExamCoordinator } : {}),
+    ...(data.isSubstitutionInCharge !== undefined ? { isSubstitutionInCharge: data.isSubstitutionInCharge } : {}),
     qualifications: data.qualifications,
     contact: data.contact,
   };

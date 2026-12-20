@@ -1,6 +1,9 @@
 import express, { type Application, type Request, type Response, type NextFunction } from "express";
 import { applySecurity } from "./middleware/security";
 import authRouter from "./modules/auth/routes";
+import staffAttendanceRouter from "./modules/staffAttendance/routes";
+import payrollRouter from "./modules/payroll/routes";
+import substitutionRouter from "./modules/substitution/routes";
 import privacyRouter from "./modules/privacy/routes";
 import exportsRouter from "./modules/exports/routes";
 import sessionsRouter from "./modules/sessions/routes";
@@ -38,6 +41,8 @@ import settingsRouter from "./modules/settings/routes";
 import backupRouter from "./modules/backup/routes";
 
 const app: Application = express();
+
+app.set("trust proxy", 1);
 
 // Middlewares
 applySecurity(app);
@@ -81,6 +86,9 @@ app.use("/api/construction", constructionRouter); // SUPER_ADMIN only
 app.use("/api/profile", profileRouter); // the caller's own account
 app.use("/api/teaching", teachingRouter); // TEACHER only
 app.use("/api/leaves", leavesRouter);
+app.use("/api/staff-attendance", staffAttendanceRouter); // office register · /me for every staff member
+app.use("/api/payroll", payrollRouter); // Super Admin · /me and /payslips/:id for every staff member
+app.use("/api/substitution", substitutionRouter); // office and Principal · /mine for teachers
 app.use("/api/certificates", certificatesRouter); // office and Principal
 app.use("/api/student-records", studentRecordsRouter); // documents + health · office, Principal; /me for families
 app.use("/api/inventory", inventoryRouter); // school stock · office and Accountant

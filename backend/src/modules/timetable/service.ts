@@ -1,5 +1,8 @@
 import { prisma } from "../../config/prisma";
 
+// Today in India as a date-only value (substitution dates are stored as UTC midnight).
+const todayDate = () => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())}T00:00:00.000Z`);
+
 const withDetails = {
   include: { subject: true, staff: { include: { user: true } } },
 } as const;
@@ -96,18 +99,27 @@ export const upsertTimetableSlot = async (data: {
     }
   }
 
-  return prisma.timetableSlot.upsert({
-    where: {
-      classSectionId_dayOfWeek_periodNumber: {
-        classSectionId: data.classSectionId,
-        dayOfWeek: data.dayOfWeek,
-        periodNumber: data.periodNumber,
-      },
-    },
+  const key = { classSectionId: data.classSectionId, dayOfWeek: data.dayOfWeek, periodNumber: data.periodNumber };
+  const before = await prisma.timetableSlot.findUnique({ where: { classSectionId_dayOfWeek_periodNumber: key }, select: { id: true, staffId: true } });
+  const slot = await prisma.timetableSlot.upsert({
+    where: { classSectionId_dayOfWeek_periodNumber: key },
     create: data,
     update: { subjectId: data.subjectId, staffId: data.staffId, room: data.room },
     ...withDetails,
   });
+  // Daily substitution: past cover stays as recorded. Cover arranged from today on was for the
+  // old teacher — if the teacher changed it no longer applies; otherwise keep its subject current.
+  if (before) {
+    const upcoming = { timetableSlotId: before.id, date: { gte: todayDate() } };
+    if (before.staffId !== slot.staffId) await prisma.substitution.deleteMany({ where: upcoming });
+    else await prisma.substitution.updateMany({ where: upcoming, data: { subjectName: slot.subject?.name ?? null } });
+  }
+  return slot;
 };
 
-export const deleteTimetableSlot = (id: number) => prisma.timetableSlot.delete({ where: { id } });
+// Deleting a period keeps past substitution records (they hold their own copy of the period and
+// class) and drops cover arranged for it from today on.
+export const deleteTimetableSlot = async (id: number) => {
+  await prisma.substitution.deleteMany({ where: { timetableSlotId: id, date: { gte: todayDate() } } });
+  return prisma.timetableSlot.delete({ where: { id } });
+};
