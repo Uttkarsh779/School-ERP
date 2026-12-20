@@ -8,10 +8,30 @@ import rateLimit from "express-rate-limit";
 
 // CORS_ORIGIN: comma-separated list of sites allowed to call the API (the ERP's own
 // address, e.g. https://erp.rrsschool.in). Not set: any origin (local development).
+
+
+//old localhost
+// export const applySecurity = (app: Application) => {
+//   // Behind a hosting proxy (Render, Railway, Nginx...) set TRUST_PROXY=1 so the real
+//   // visitor address is used for the login limit.
+//   if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
+
+//   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+
+//   const origins = (process.env.CORS_ORIGIN ?? "")
+//     .split(",")
+//     .map((o) => o.trim())
+//     .filter(Boolean);
+//   app.use(cors(origins.length ? { origin: origins } : undefined));
+// };
+
+
+//new production
+
 export const applySecurity = (app: Application) => {
-  // Behind a hosting proxy (Render, Railway, Nginx...) set TRUST_PROXY=1 so the real
-  // visitor address is used for the login limit.
-  if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
+  if (process.env.TRUST_PROXY) {
+    app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
+  }
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 
@@ -19,8 +39,30 @@ export const applySecurity = (app: Application) => {
     .split(",")
     .map((o) => o.trim())
     .filter(Boolean);
-  app.use(cors(origins.length ? { origin: origins } : undefined));
+
+  const allowedOrigins = [
+    "http://localhost:5173",
+    "https://rrsintl.vercel.app",
+    ...origins,
+  ];
+
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        // Allow requests without an Origin header (e.g. server-to-server).
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+
+        return callback(new Error(`CORS blocked for origin: ${origin}`));
+      },
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+    })
+  );
 };
+
 
 const tooMany = { success: false, message: "Too many wrong attempts. Please wait 15 minutes and try again, or ask the school office to reset your password." };
 const loginId = (req: Request) => String(req.body?.email ?? "").trim().toLowerCase();
