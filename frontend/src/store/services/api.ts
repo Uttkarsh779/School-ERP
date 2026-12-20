@@ -17,10 +17,24 @@ const resolveBackendUrl = () => {
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return configured.replace(/\/\/(localhost|127\.0\.0\.1)(?=[:/])/, `//${host}`);
   return `${window.location.origin}/`;
 };
+// const backendUrl = resolveBackendUrl();
+
+// const baseQuery = fetchBaseQuery({
+//   baseUrl: backendUrl + "api/",
+
+
+
 const backendUrl = resolveBackendUrl();
 
+const normalizedBackendUrl = backendUrl.replace(/\/+$/, "");
+
 const baseQuery = fetchBaseQuery({
-  baseUrl: backendUrl + "api/",
+  baseUrl: `${normalizedBackendUrl}/api/`,
+  credentials: "include",
+
+
+
+
   prepareHeaders: (headers, { getState }) => {
     // A request that brings its own Authorization (the token refresh sends the refresh
     // token) must keep it — overwriting it with the access token made every refresh fail.
