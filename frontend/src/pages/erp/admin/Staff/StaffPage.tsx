@@ -133,6 +133,7 @@ const StaffPage = () => {
   const [editDetails, setEditDetails] = useState<StaffDetailsForm>(emptyStaffDetails);
   const [resetFor, setResetFor] = useState<IStaff | null>(null);
   const [examCoordinator, setExamCoordinator] = useState(false);
+  const [subInCharge, setSubInCharge] = useState(false);
   // New staff: follows the designation until someone picks a role.
   const [newLoginRole, setNewLoginRole] = useState<string | null>(null);
 
@@ -185,6 +186,7 @@ const StaffPage = () => {
     setProfileStaff(staff);
     setEditDetails(detailsFromStaff(staff));
     setExamCoordinator(!!staff.isExamCoordinator);
+    setSubInCharge(!!staff.isSubstitutionInCharge);
     const details = getRoleDetails(staff.staffCategory);
     setEditForm({
       name: staff.user.name || "",
@@ -215,7 +217,7 @@ const StaffPage = () => {
           contact: editForm.contact,
           qualifications: editForm.qualifications,
           staffCategory: editForm.staffCategory,
-          ...(isSuperAdmin ? { isExamCoordinator: examCoordinator } : {}),
+          ...(isSuperAdmin ? { isExamCoordinator: examCoordinator, isSubstitutionInCharge: subInCharge } : {}),
           ...(isSuperAdmin && canHaveLoginRole ? { loginRole: editForm.loginRole } : {}),
           ...detailsPayload(editDetails, { includeSensitive: isSuperAdmin, onlyFilled: false }),
         },
@@ -759,6 +761,16 @@ const StaffPage = () => {
                       <br />
                       <span style={{ color: "var(--erp-text-muted)", fontSize: "0.84rem" }}>
                         Can plan exams for all classes, set max marks, date sheets and admit cards, set marks deadlines and lock marks. Publishing stays with the Super Admin and Principal.
+                      </span>
+                    </span>
+                  </label>
+                  <label style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start", cursor: "pointer", fontSize: "0.9rem", marginTop: "0.8rem" }}>
+                    <input type="checkbox" checked={subInCharge} onChange={(e) => setSubInCharge(e.target.checked)} style={{ marginTop: 3 }} />
+                    <span>
+                      <strong>Substitution in-charge</strong>
+                      <br />
+                      <span style={{ color: "var(--erp-text-muted)", fontSize: "0.84rem" }}>
+                        Can arrange daily cover for absent teachers (Substitution page), print the arrangement and see the monthly count. Nothing else from the office.
                       </span>
                     </span>
                   </label>

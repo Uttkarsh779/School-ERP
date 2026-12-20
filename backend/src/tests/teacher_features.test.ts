@@ -224,7 +224,10 @@ describe("teacher features against the database", async () => {
       assert.ok(leaveDays >= 2);
 
       // Teacher's own leave -> admin decides; teacher can't decide own
-      const own = await call("POST", "/api/leaves", T, { fromDate: from, toDate: from, reason: "Doctor appointment" });
+      // Staff leave needs a type (CL, LWP …) since staff_payroll.sql.
+      assert.strictEqual((await call("POST", "/api/leaves", T, { fromDate: from, toDate: from, reason: "Doctor appointment" })).status, 400);
+      const cl = await prisma.staffLeaveType.findUniqueOrThrow({ where: { code: "CL" } });
+      const own = await call("POST", "/api/leaves", T, { fromDate: from, toDate: from, reason: "Doctor appointment", leaveTypeId: cl.id });
       assert.strictEqual(own.status, 201);
       assert.strictEqual((await call("PATCH", `/api/leaves/${own.json.data.id}/decision`, T, { approved: true })).status, 403);
       assert.strictEqual((await call("PATCH", `/api/leaves/${own.json.data.id}/decision`, A, { approved: false, note: "Exams week" })).status, 200);

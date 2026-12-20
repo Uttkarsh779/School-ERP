@@ -6,6 +6,7 @@ import { useGetPublicWebsiteDataQuery } from "../../../../store/api/cms.api";
 import { useAppSelector } from "../../../../store/store";
 import TimetableGrid from "../../../../components/shared/TimetableGrid/TimetableGrid";
 import { useGetMyTimetableQuery } from "../../../../store/api/timetable.api";
+import MyCoversCard from "../../../../components/shared/Substitution/MyCoversCard";
 
 const TeacherTimetablePage = () => {
   const { data: slots, isLoading, isError } = useGetMyTimetableQuery();
@@ -33,6 +34,7 @@ const TeacherTimetablePage = () => {
           ) : undefined
         }
       />
+      <MyCoversCard />
       {isLoading ? (
         <Spinner />
       ) : !slots || slots.length === 0 ? (

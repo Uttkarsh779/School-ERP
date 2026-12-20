@@ -21,20 +21,24 @@ const OFFICE_NAV: NavEntry[] = [
   { label: "Admissions", path: "/admin/admissions", icon: "clipboardCheck", group: "People", perm: "admissions.view" },
   { label: "Staff", path: "/admin/staff", icon: "users", group: "People", perm: "staff.view" },
   { label: "Leave Requests", path: "/admin/leaves", icon: "calendar", group: "People", perm: "leaves.manage" },
+  { label: "Staff Attendance", path: "/admin/staff-attendance", icon: "clipboardCheck", group: "People", perm: "staffAttendance" },
   { label: "Admission Report", path: "/admin/admission-report", icon: "fileText", group: "People", perm: "owner" },
 
   { label: "Class Sections", path: "/admin/class-sections", icon: "layers", group: "Academics", perm: "academics.edit" },
   { label: "Timetable", path: "/admin/timetable", icon: "calendar", group: "Academics", perm: "academics.edit" },
   { label: "Attendance", path: "/admin/attendance", icon: "clipboardCheck", group: "Academics", perm: "attendance" },
+  { label: "Substitution", path: "/admin/substitution", icon: "users", group: "Academics", perm: "substitution" },
   { label: "Exams", path: "/admin/exams", icon: "graduationCap", group: "Academics", perm: "exams.coordinate" },
   { label: "Homework", path: "/admin/assignments", icon: "clipboardCheck", group: "Academics", perm: "homework" },
 
   { label: "Fees", path: "/admin/fees", icon: "building", group: "Finance", perm: "fees.view" },
   { label: "Expenses & Accounts", path: "/admin/accounts", icon: "wallet", group: "Finance", perm: "accounts" },
+  { label: "Payroll", path: "/admin/payroll", icon: "wallet", group: "Finance", perm: "payroll" },
 
   { label: "Notices", path: "/admin/notices", icon: "bell", group: "Communication", perm: "dashboard" },
   { label: "School Calendar", path: "/admin/calendar", icon: "calendar", group: "Communication", perm: "dashboard" },
   { label: "My Leave", path: "/admin/my-leave", icon: "calendar", group: "Communication", perm: "leave.own" },
+  { label: "My Attendance & Pay", path: "/admin/my-pay", icon: "wallet", group: "Communication", perm: "leave.own" },
 
   { label: "Transport", path: "/admin/transport", icon: "building", group: "School", perm: "transport.edit" },
   { label: "Inventory", path: "/admin/inventory", icon: "box", group: "School", perm: "inventory.view" },
@@ -51,6 +55,7 @@ export const navByRole: Record<string, NavEntry[]> = {
     { label: "Exams & Marks", path: "/teacher/exams", icon: "graduationCap" },
     { label: "Homework", path: "/teacher/assignments", icon: "clipboardCheck" },
     { label: "Leave", path: "/teacher/leave", icon: "calendar" },
+    { label: "My Attendance & Pay", path: "/teacher/my-pay", icon: "wallet" },
     { label: "School Calendar", path: "/teacher/calendar", icon: "calendar" },
     { label: "Notices", path: "/teacher/notices", icon: "bell" },
     { label: "My Profile", path: "/teacher/profile", icon: "users" },

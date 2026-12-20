@@ -7,7 +7,7 @@ import { httpError } from "../../utils/httpError";
 // service, no SMS/WhatsApp provider). Push needs VAPID keys in .env; without them the
 // bell still works and push is skipped.
 
-export type NotificationType = "ABSENT" | "FEE_DUE" | "FEE_OVERDUE" | "PAYMENT" | "RESULTS" | "HOMEWORK" | "NOTICE" | "LEAVE" | "HOLIDAY";
+export type NotificationType = "ABSENT" | "FEE_DUE" | "FEE_OVERDUE" | "PAYMENT" | "RESULTS" | "HOMEWORK" | "NOTICE" | "LEAVE" | "HOLIDAY" | "SUBSTITUTION";
 
 export interface NotificationInput {
   userId: number;

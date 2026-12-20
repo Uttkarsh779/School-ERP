@@ -30,6 +30,10 @@ import AdmissionReportPage from "./pages/erp/admin/AdmissionReport/AdmissionRepo
 import ConstructionExpensePage from "./pages/erp/admin/Construction/ConstructionExpensePage";
 import AccountsPage from "./pages/erp/admin/Accounts/AccountsPage";
 import InventoryPage from "./pages/erp/admin/Inventory/InventoryPage";
+import StaffAttendancePage from "./pages/erp/admin/StaffAttendance/StaffAttendancePage";
+import PayrollPage from "./pages/erp/admin/Payroll/PayrollPage";
+import SubstitutionPage from "./pages/erp/admin/Substitution/SubstitutionPage";
+import MyPayPage from "./pages/erp/shared/MyPay/MyPayPage";
 import AdminAdmissionsPage from "./pages/erp/admin/Admissions/AdmissionsPage";
 import SchoolCalendar from "./components/shared/SchoolCalendar/SchoolCalendar";
 import PublicLayout from "./pages/public/PublicLayout";
@@ -134,6 +138,10 @@ function App() {
           <Route path="/admin/my-leave" element={<RequirePermission perm="leave.own"><MyLeavePage /></RequirePermission>} />
           <Route path="/admin/accounts" element={<RequirePermission perm="accounts"><AccountsPage /></RequirePermission>} />
           <Route path="/admin/inventory" element={<RequirePermission perm="inventory.view"><InventoryPage /></RequirePermission>} />
+          <Route path="/admin/staff-attendance" element={<RequirePermission perm="staffAttendance"><StaffAttendancePage /></RequirePermission>} />
+          <Route path="/admin/payroll" element={<RequirePermission perm="payroll"><PayrollPage /></RequirePermission>} />
+          <Route path="/admin/substitution" element={<RequirePermission perm="substitution"><SubstitutionPage /></RequirePermission>} />
+          <Route path="/admin/my-pay" element={<RequirePermission perm="leave.own"><MyPayPage /></RequirePermission>} />
           <Route path="/admin/admissions" element={<RequirePermission perm="admissions.view"><AdminAdmissionsPage /></RequirePermission>} />
           <Route path="/admin/calendar" element={<RequirePermission perm="dashboard"><OfficeCalendar /></RequirePermission>} />
           <Route path="/admin/settings" element={<RequirePermission perm="settings"><SettingsPage /></RequirePermission>} />
@@ -162,6 +170,9 @@ function App() {
           <Route path="/teacher/notices" element={<TeacherNoticesPage />} />
           <Route path="/teacher/students" element={<MyStudentsPage />} />
           <Route path="/teacher/leave" element={<TeacherLeavePage />} />
+          <Route path="/teacher/my-pay" element={<MyPayPage />} />
+          {/* Substitution in-charge teachers: the same page the office uses (checked on the server). */}
+          <Route path="/teacher/substitution" element={<SubstitutionPage />} />
           <Route path="/teacher/calendar" element={<SchoolCalendar canManage={false} who="STAFF" />} />
           <Route path="/teacher/profile" element={<MyProfilePage />} />
         </Route>

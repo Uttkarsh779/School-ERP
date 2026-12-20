@@ -41,6 +41,9 @@
     "test:student-records": "node --no-experimental-strip-types -r ts-node/register src/tests/student_records.test.ts",
     "test:admissions": "node --no-experimental-strip-types -r ts-node/register src/tests/admissions.test.ts",
     "test:inventory": "node --no-experimental-strip-types -r ts-node/register src/tests/inventory.test.ts",
+    "test:payroll-calc": "node --no-experimental-strip-types -r ts-node/register src/tests/payroll_calc.test.ts",
+    "test:payroll": "node --no-experimental-strip-types -r ts-node/register src/tests/payroll_flow.test.ts",
+    "test:staff-roles": "node --no-experimental-strip-types -r ts-node/register src/tests/staff_roles.test.ts",
     "test:rollover": "node --no-experimental-strip-types -r ts-node/register src/tests/session_rollover.test.ts",
     "reset-password": "npx ts-node scripts/reset-password.ts",
     "restore-backup": "npx ts-node scripts/restore-backup.ts",
@@ -85,6 +88,7 @@
     "nodemon": "^3.1.0",
     "prisma": "^7.9.0",
     "ts-node": "^10.9.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.4.5"
   }
 }

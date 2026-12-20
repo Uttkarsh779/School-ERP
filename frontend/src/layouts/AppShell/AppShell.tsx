@@ -12,6 +12,7 @@ import PWAInstallPrompt from "../../components/PWAInstallPrompt/PWAInstallPrompt
 import NotificationBell from "../../components/Notifications/NotificationBell";
 import EnableNotificationsBanner from "../../components/Notifications/EnableNotificationsBanner";
 import { useSite } from "../../pages/public/useSite";
+import { useGetSubAccessQuery } from "../../store/api/staffPayroll.api";
 
 // "RRS International School" -> "RIS": shown in the crest when no logo has been uploaded.
 const initialsOf = (name: string) =>
@@ -40,7 +41,13 @@ const AppShell = () => {
     };
   }, [mobileOpen]);
 
-  const items = navByRole[user?.role ?? ""] ?? [];
+  // A teacher ticked "Substitution in-charge" also gets the daily cover page.
+  const { data: subAccess } = useGetSubAccessQuery(undefined, { skip: user?.role !== "TEACHER" });
+  const baseItems = navByRole[user?.role ?? ""] ?? [];
+  const items =
+    user?.role === "TEACHER" && subAccess?.canArrange
+      ? [...baseItems.slice(0, 3), { label: "Substitution", path: "/teacher/substitution", icon: "users" as const }, ...baseItems.slice(3)]
+      : baseItems;
   const primaryMobileItems = getMobilePrimaryNav(user?.role ?? "");
   // Profile photo + current name (they can change after login) for the user card.
   const { data: me } = useGetMyProfileQuery(undefined, { skip: !user?.role });

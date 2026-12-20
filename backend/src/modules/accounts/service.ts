@@ -240,7 +240,7 @@ export const getSummary = async (actor: Actor, q: any) => {
   const fromTs = new Date(from.getTime() - IST);
   const toTs = new Date(toEnd.getTime() - IST);
 
-  const [entries, payments, refunds, construction, registrationFees] = await Promise.all([
+  const [entries, payments, refunds, construction, registrationFees, salaries] = await Promise.all([
     prisma.accountEntry.findMany({
       where: { isVoid: false, entryDate: { gte: from, lte: to } },
       select: { type: true, amount: true, entryDate: true, category: { select: { id: true, name: true } } },
@@ -251,6 +251,8 @@ export const getSummary = async (actor: Actor, q: any) => {
       ? prisma.constructionExpense.findMany({ where: { isVoid: false, expenseDate: { gte: from, lte: to } }, select: { amount: true, expenseDate: true } })
       : Promise.resolve([]),
     paidRegistrationFees(fromTs, toTs),
+    // Staff salaries recorded as paid in Payroll — counted automatically (by payment date).
+    prisma.payslip.findMany({ where: { paidOn: { gte: from, lte: to } }, select: { net: true, paidOn: true } }),
   ]);
 
   // Every month in the range, in order.
@@ -270,6 +272,7 @@ export const getSummary = async (actor: Actor, q: any) => {
   for (const c of construction as any[]) add(monthKeyDate(c.expenseDate), "construction", num(c.amount));
   // Admission registration fees (paid online or at the counter) — counted automatically.
   for (const r of registrationFees as any[]) add(monthKeyIst(r.feePaidAt), "otherIncome", num(r.feeAmount));
+  for (const s of salaries) add(monthKeyDate(s.paidOn!), "expense", num(s.net));
 
   const categories = new Map<string, { name: string; type: string; amount: number }>();
   for (const e of entries as any[]) {
@@ -280,6 +283,8 @@ export const getSummary = async (actor: Actor, q: any) => {
   }
   const regTotal = (registrationFees as any[]).reduce((t, r) => t + num(r.feeAmount), 0);
   if (regTotal > 0) categories.set("INCOME:registration", { name: "Admission registration fees", type: "INCOME", amount: regTotal });
+  const salaryTotal = salaries.reduce((t, s) => t + num(s.net), 0);
+  if (salaryTotal > 0) categories.set("EXPENSE:salaries", { name: "Staff salaries (from Payroll)", type: "EXPENSE", amount: salaryTotal });
 
   const monthRows = months.map((m) => {
     const r = byMonth.get(m)!;

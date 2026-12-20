@@ -36,7 +36,7 @@ router.patch(
   "/:id/cancel",
   authorizeRoles([...SCHOOL_WIDE, "TEACHER", "STUDENT"]),
   asyncHandler(async (req: CustomRequest, res: Response) => {
-    res.json({ success: true, message: "Request cancelled", data: await cancelLeave(req.user!, idParam(req)) });
+    res.json({ success: true, message: "Leave cancelled", data: await cancelLeave(req.user!, idParam(req), req.body?.reason) });
   })
 );
 
@@ -67,7 +67,7 @@ router.patch(
   allow("leaves.manage", "TEACHER"),
   asyncHandler(async (req: CustomRequest, res: Response) => {
     if (typeof req.body?.approved !== "boolean") throw httpError(400, "approved (true/false) is required");
-    const leave = await decideLeave(req.user!, idParam(req), req.body.approved, req.body.note);
+    const leave = await decideLeave(req.user!, idParam(req), req.body.approved, req.body.note, req.body.leaveTypeId);
     onLeaveDecided(leave.id);
     res.json({ success: true, data: leave });
   })
