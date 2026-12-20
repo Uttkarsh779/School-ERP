@@ -1,4 +1,5 @@
 import dns from "dns";
+import fs from "fs";
 dns.setDefaultResultOrder("ipv4first");
 
 import path from "path";
@@ -28,16 +29,39 @@ class RetryingPool extends Pool {
   }
 }
 
+//neon
+
+
+// const pool = new RetryingPool({
+//   connectionString: process.env.DATABASE_URL,
+//   max: 10,
+//   idleTimeoutMillis: 30_000,
+//   connectionTimeoutMillis: 15_000, // allow time for a suspended Neon database to wake up
+//   keepAlive: true,
+// });
+// pool.on("error", (err) => {
+//   console.warn(`[Database] Idle connection closed by the server (${(err as any).code ?? err.message}); it will reconnect on the next query.`);
+// });
+
+//supabase 
+
 const pool = new RetryingPool({
   connectionString: process.env.DATABASE_URL,
+  ssl: {
+    ca: fs.readFileSync(
+      path.resolve(__dirname, "../../supabase-ca.crt"),
+      "utf8"
+    ),
+    rejectUnauthorized: true,
+  },
   max: 10,
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 15_000, // allow time for a suspended Neon database to wake up
+  connectionTimeoutMillis: 15_000,
   keepAlive: true,
 });
-pool.on("error", (err) => {
-  console.warn(`[Database] Idle connection closed by the server (${(err as any).code ?? err.message}); it will reconnect on the next query.`);
-});
+
+
+
 
 const adapter = new PrismaPg(pool);
 
