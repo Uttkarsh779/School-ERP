@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import styles from "./Table.module.css";
 
 export interface TableColumn<T> {
@@ -6,7 +6,18 @@ export interface TableColumn<T> {
   label: string;
   render?: (row: T) => ReactNode;
   width?: string;
+  /** Makes the column sortable: click the heading for ascending, again for descending. */
+  sortValue?: (row: T) => string | number | null | undefined;
 }
+
+// Numbers compare as numbers; text compares naturally ("RRS0002" before "RRS00010", "2" before "10").
+// Empty values always go last, whichever way the column is sorted.
+const compareValues = (a: unknown, b: unknown, dir: 1 | -1) => {
+  const empty = (v: unknown) => v === null || v === undefined || v === "";
+  if (empty(a) || empty(b)) return empty(a) === empty(b) ? 0 : empty(a) ? 1 : -1;
+  const r = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" });
+  return r * dir;
+};
 
 // In card mode (phones by default) each row becomes a card; unlabeled / "Actions" columns render as its button footer.
 const isActionColumn = (col: { key: string; label: string }) =>
@@ -52,15 +63,31 @@ const Table = <T,>({
   const asCards = useMaxWidth(stackBelow);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(defaultPageSize);
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
 
-  const totalCount = data.length;
+  // Sorted copy of the rows (stable: equal values keep their original order).
+  const rows = useMemo(() => {
+    const col = sort && columns.find((c) => c.key === sort.key && c.sortValue);
+    if (!col || !sort) return data;
+    return data
+      .map((row, i) => ({ row, i, v: col.sortValue!(row) }))
+      .sort((x, y) => compareValues(x.v, y.v, sort.dir) || x.i - y.i)
+      .map((x) => x.row);
+  }, [data, columns, sort]);
+
+  const toggleSort = (key: string) => {
+    setSort((s) => (s?.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
+    setCurrentPage(1);
+  };
+
+  const totalCount = rows.length;
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
 
   const validPage = Math.min(Math.max(1, currentPage), totalPages);
   const startIndex = (validPage - 1) * pageSize;
   const endIndex = Math.min(startIndex + pageSize, totalCount);
 
-  const paginatedData = showPagination ? data.slice(startIndex, endIndex) : data;
+  const paginatedData = showPagination ? rows.slice(startIndex, endIndex) : rows;
 
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
@@ -84,8 +111,21 @@ const Table = <T,>({
         <thead>
           <tr>
             {columns.map((col) => (
-              <th key={col.key} style={col.width ? { width: col.width } : undefined}>
-                {col.label}
+              <th
+                key={col.key}
+                style={col.width ? { width: col.width } : undefined}
+                aria-sort={sort?.key === col.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
+              >
+                {col.sortValue ? (
+                  <button type="button" className={styles.sortBtn} onClick={() => toggleSort(col.key)} title="Click to sort; click again to reverse">
+                    {col.label}
+                    <span className={`${styles.sortMark} ${sort?.key === col.key ? styles.sortActive : ""}`} aria-hidden="true">
+                      {sort?.key === col.key ? (sort.dir === 1 ? "▲" : "▼") : "↕"}
+                    </span>
+                  </button>
+                ) : (
+                  col.label
+                )}
               </th>
             ))}
           </tr>

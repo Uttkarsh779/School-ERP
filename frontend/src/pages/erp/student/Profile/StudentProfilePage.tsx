@@ -10,6 +10,7 @@ import StudentSummaryCard from "../../../../components/shared/StudentSummaryCard
 import card from "../../../../components/shared/StudentProfileView/StudentProfileView.module.css";
 import styles from "./StudentProfilePage.module.css";
 import { MyDocuments, MyHealth } from "./MyRecords";
+import ChangeRequestCard from "./ChangeRequestCard";
 
 const GENDER: Record<string, string> = { MALE: "Male", FEMALE: "Female", OTHER: "Other" };
 
@@ -120,9 +121,7 @@ const StudentProfilePage = () => {
         ]}
       />
 
-      <p className={styles.officeNote}>
-        <Icon name="fileText" size={14} /> This is your school record. To correct anything, please contact the school office.
-      </p>
+      <ChangeRequestCard profile={profile} />
 
       <div className={styles.grid}>
         <InfoCard icon="users" title="Personal">
@@ -132,6 +131,7 @@ const StudentProfilePage = () => {
             <Field label="Blood group" value={profile.bloodGroup} />
             <Field label="Category" value={nice(profile.category)} />
             <Field label="Nationality" value={profile.nationality} />
+            <Field label="House" value={profile.house?.name} />
           </div>
         </InfoCard>
 
@@ -163,7 +163,7 @@ const StudentProfilePage = () => {
           ) : (
             <div className={styles.transport}>
               <div className={card.grid}>
-                <Field label="Bus route" value={route?.routeName} />
+                <Field label="Vehicle route" value={route?.routeName} />
                 <Field label="My stop" value={extras?.transport?.villageName} />
                 <Field label="Using since" value={extras?.transport ? formatDate(extras.transport.startDate) : null} />
               </div>

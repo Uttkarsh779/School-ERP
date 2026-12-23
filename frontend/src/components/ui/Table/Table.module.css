@@ -274,3 +274,20 @@
     align-items: start;
   }
 }
+
+/* Sortable column headings */
+.sortBtn {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+}
+.sortBtn:focus-visible { outline: 2px solid var(--erp-primary, #1f4d36); outline-offset: 2px; border-radius: 3px; }
+.sortMark { font-size: 0.72em; opacity: 0.45; }
+.sortActive { opacity: 1; color: var(--erp-primary, #1f4d36); }

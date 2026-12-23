@@ -17,8 +17,8 @@ const GROUPS: Record<SettingsSection, { title: string; subtitle?: string; fields
       fields: [
         { key: "schoolName", label: "School name", type: "text", required: true, maxLength: 120 },
         { key: "tagline", label: "Tagline / motto", type: "text", required: true, maxLength: 160 },
-        { key: "boardName", label: "Board", type: "text", required: true, maxLength: 60, suggestions: ["CBSE", "ICSE", "State Board", "IB", "Cambridge"] },
-        { key: "affiliationNo", label: "Affiliation number", type: "text", required: true, maxLength: 60 },
+        { key: "boardName", label: "Board", type: "text", maxLength: 60, hint: "Leave blank if the school has no board affiliation to show.", suggestions: ["CBSE", "ICSE", "State Board", "IB", "Cambridge"] },
+        { key: "affiliationNo", label: "Affiliation number", type: "text", maxLength: 60 },
         { key: "schoolCode", label: "School code", type: "text", maxLength: 60 },
         { key: "establishedYear", label: "Established year", type: "number" },
         { key: "logoUrl", label: "School logo", type: "image", hint: "Square PNG with transparent background works best. Without a logo, the initials crest is shown." },

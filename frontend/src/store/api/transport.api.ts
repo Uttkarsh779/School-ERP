@@ -8,34 +8,110 @@ interface ApiEnvelope<T> {
 
 export interface CreateTransportRouteInput {
   routeName: string;
-  stops?: string;
+  stops?: string | null;
+  vehicleId?: number | null;
+  tripNo?: number | null;
+  startTime?: string | null;
+  isActive?: boolean;
 }
 
-export interface UpdateTransportRouteInput {
+export interface UpdateTransportRouteInput extends Partial<CreateTransportRouteInput> {
   id: number;
-  routeName?: string;
-  stops?: string | null;
 }
 
 export interface CreateVehicleInput {
   vehicleNo: string;
-  driverName?: string;
-  driverContact?: string;
-  ownerName?: string;
-  ownerContact?: string;
-  capacity?: number;
-  routeId?: number;
-}
-
-export interface UpdateVehicleInput {
-  id: number;
-  vehicleNo?: string;
+  vehicleType?: string | null;
+  model?: string | null;
   driverName?: string | null;
   driverContact?: string | null;
   ownerName?: string | null;
   ownerContact?: string | null;
   capacity?: number | null;
-  routeId?: number | null;
+  notes?: string | null;
+  isActive?: boolean;
+}
+
+export interface UpdateVehicleInput extends Partial<CreateVehicleInput> {
+  id: number;
+}
+
+// Daily transport report (GET /transport/daily).
+export interface TransportTally {
+  students: number;
+  came: number;
+  late: number;
+  absent: number;
+  leave: number;
+  notMarked: number;
+  dues: number;
+  duesStudents: number;
+}
+export interface DailyTransportFilters {
+  date?: string;
+  vehicleType?: string;
+  vehicleId?: number;
+  routeId?: number;
+  villageId?: number;
+  classSectionId?: number;
+}
+export interface DailyTransport {
+  date: string;
+  isToday: boolean;
+  attendance: { classesWithTransport: number; classesMarked: number; waiting: number };
+  total: TransportTally;
+  seats: number;
+  vehicles: Array<{
+    id: number | null;
+    vehicleNo: string | null;
+    vehicleType: string | null;
+    model: string | null;
+    capacity: number | null;
+    driverName: string | null;
+    driverContact: string | null;
+    tally: TransportTally;
+    trips: Array<{
+      id: number | null;
+      routeName: string;
+      tripNo: number | null;
+      startTime: string | null;
+      tally: TransportTally;
+      overCapacity: boolean;
+      overCapacityToday: boolean;
+      villages: Array<{ id: number; name: string; stopOrder: number | null; tally: TransportTally }>;
+    }>;
+  }>;
+  types: Array<{ type: string; vehicles: number; tally: TransportTally }>;
+  villages: Array<{ id: number; name: string; routeName: string | null; vehicleNo: string | null; tally: TransportTally }>;
+  classes: Array<{ id: number; className: string; section: string; marked: boolean; tally: TransportTally }>;
+  absentees: Array<{
+    studentId: number;
+    name: string;
+    rollNo: string;
+    admissionNo: string;
+    className: string;
+    section: string;
+    fatherName: string | null;
+    phone: string | null;
+    villageName: string;
+    routeName: string | null;
+    vehicleNo: string | null;
+    status: "ABSENT" | "LEAVE" | "NOT_MARKED";
+    classMarked: boolean;
+  }>;
+  issues: {
+    routeMismatch: Array<{ studentId: number; name: string; className: string; section: string; villageName: string; studentRoute: string; villageRoute: string }>;
+    villagesWithoutTrip: Array<{ id: number; name: string; students: number }>;
+    tripsWithoutVehicle: Array<{ id: number; routeName: string }>;
+    onRouteWithoutVillage: Array<{ id: number; name: string; admissionNo: string; routeName: string; className: string; section: string }>;
+  };
+  options: {
+    vehicleTypes: string[];
+    vehicles: Array<{ id: number; vehicleNo: string; vehicleType: string | null }>;
+    routes: Array<{ id: number; routeName: string; vehicleId: number | null; tripNo: number | null }>;
+    villages: Array<{ id: number; name: string }>;
+    classes: Array<{ id: number; className: string; section: string }>;
+  };
 }
 
 export interface AssignStudentTransportInput {
@@ -48,6 +124,8 @@ export interface TransportVillage {
   name: string;
   monthlyFee: number;
   isActive: boolean;
+  routeId?: number | null;
+  stopOrder?: number | null;
   feeHistory?: { id: number; monthlyFee: number; effectiveDate: string }[];
 }
 
@@ -100,6 +178,16 @@ export const transportApi = erpApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `transport/routes/${id}`, method: "PATCH", body }),
       transformResponse: (res: ApiEnvelope<ITransportRoute>) => res.data,
       invalidatesTags: ["Transport"],
+    }),
+    setRouteVillages: builder.mutation<ITransportRoute, { id: number; villageIds: number[] }>({
+      query: ({ id, villageIds }) => ({ url: `transport/routes/${id}/villages`, method: "PUT", body: { villageIds } }),
+      transformResponse: (res: ApiEnvelope<ITransportRoute>) => res.data,
+      invalidatesTags: ["Transport"],
+    }),
+    getDailyTransport: builder.query<DailyTransport, DailyTransportFilters>({
+      query: (params) => ({ url: "transport/daily", params }),
+      transformResponse: (res: ApiEnvelope<DailyTransport>) => res.data,
+      providesTags: ["Transport", "Attendance"],
     }),
     getVehicles: builder.query<IVehicle[], void>({
       query: () => "transport/vehicles",
@@ -175,6 +263,8 @@ export const {
   useGetTransportRoutesQuery,
   useCreateTransportRouteMutation,
   useUpdateTransportRouteMutation,
+  useSetRouteVillagesMutation,
+  useGetDailyTransportQuery,
   useGetVehiclesQuery,
   useCreateVehicleMutation,
   useUpdateVehicleMutation,

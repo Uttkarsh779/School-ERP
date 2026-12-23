@@ -46,6 +46,7 @@ export const getClassRoster = async (userId: number, classSectionId: number) => 
       select: {
         id: true, name: true, rollNo: true, admissionNo: true, gender: true, photoUrl: true,
         fatherName: true, fatherContact: true, motherContact: true, contactNumber: true,
+        house: { select: { id: true, name: true, color: true } },
       },
     }),
   ]);
@@ -85,7 +86,16 @@ export const getClassRoster = async (userId: number, classSectionId: number) => 
     }
   }
 
+  // A class teacher whose editing switch is on can edit these students' details and review
+  // their change requests.
+  const staff = access.mode === "CLASS_TEACHER" ? await prisma.staff.findUnique({ where: { id: access.staffId }, select: { canEditStudents: true } }) : null;
+  const pendingRequests = staff?.canEditStudents && ids.length
+    ? await prisma.studentProfileRequest.count({ where: { studentId: { in: ids }, status: "PENDING" } })
+    : 0;
+
   return {
+    canEdit: !!staff?.canEditStudents,
+    pendingRequests,
     classSection: classSection
       ? { id: classSection.id, label: `${classSection.className} - ${classSection.section}`, classTeacher: classSection.classTeacher?.user?.name ?? null }
       : null,
@@ -102,6 +112,7 @@ export const getClassRoster = async (userId: number, classSectionId: number) => 
         gender: s.gender,
         photoUrl: s.photoUrl,
         fatherName: s.fatherName,
+        house: s.house ?? null,
         contact: s.contactNumber || s.fatherContact || s.motherContact || null,
         attendanceMonth: mo ? percentage(mo.present, mo.marked) : null,
         attendanceOverall: ov ? percentage(ov.present, ov.marked) : null,

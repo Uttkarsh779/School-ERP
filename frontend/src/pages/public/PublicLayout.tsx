@@ -39,7 +39,7 @@ export const Brand = ({ footer }: { footer?: boolean }) => {
         <span className={s.brandName}>{settings.schoolName}</span>
         <span className={s.brandSub}>
           {settings.boardName}
-          {settings.affiliationNo ? ` Affiliated · No. ${settings.affiliationNo}` : footer ? "" : " · Nursery to X"}
+          {settings.affiliationNo ? ` Affiliated · No. ${settings.affiliationNo}` : footer ? "" : `${settings.boardName ? " · " : ""}Nursery to X`}
         </span>
       </span>
     </Link>
@@ -257,9 +257,9 @@ const PublicLayout = () => {
             © {new Date().getFullYear()} {settings.schoolName}. All rights reserved.
           </span>
           <span>
-            {settings.boardName}
-            {settings.affiliationNo && ` Affiliation No. ${settings.affiliationNo}`}
-            {settings.schoolCode && ` · School Code ${settings.schoolCode}`}
+            {[settings.boardName, settings.affiliationNo && `Affiliation No. ${settings.affiliationNo}`, settings.schoolCode && `School Code ${settings.schoolCode}`]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </div>
       </footer>

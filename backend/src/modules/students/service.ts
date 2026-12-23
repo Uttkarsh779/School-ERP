@@ -6,26 +6,37 @@ import { hashPassword } from "../../utils/password";
 import type { Gender, StudentCategory } from "../../generated/prisma/enums";
 import { syncCurrentEnrollment } from "../sessions/enrollmentService";
 
+const houseSelect = { select: { id: true, name: true, color: true } } as const;
+
 export const listStudents = (classSectionId?: number) =>
   prisma.student.findMany({
     where: classSectionId ? { classSectionId } : undefined,
-    include: { classSection: true },
+    // Bus and current fee location, for the printed student list.
+    include: {
+      classSection: true,
+      house: houseSelect,
+      transportRoute: { select: { id: true, routeName: true } },
+      transportAssignments: { where: { status: "ACTIVE" }, orderBy: { startDate: "desc" }, take: 1, select: { village: { select: { name: true } } } },
+    },
     orderBy: [{ classSectionId: "asc" }, { rollNo: "asc" }],
   });
 
-// Bus route with its vehicle(s) — what families need: bus number, driver and phone.
+// Route (trip) with its vehicle — what families need: vehicle number, driver and phone.
 const transportRouteInclude = {
-  include: { vehicles: { select: { id: true, vehicleNo: true, driverName: true, driverContact: true, capacity: true } } },
+  include: {
+    vehicle: { select: { id: true, vehicleNo: true, vehicleType: true, driverName: true, driverContact: true, capacity: true } },
+    vehicles: { select: { id: true, vehicleNo: true, driverName: true, driverContact: true, capacity: true } },
+  },
 } as const;
 
 export const getStudentById = (id: number) =>
   prisma.student.findUnique({
     where: { id },
-    include: { classSection: true, transportRoute: transportRouteInclude },
+    include: { classSection: true, transportRoute: transportRouteInclude, house: houseSelect },
   });
 
 export const getStudentByUserId = (userId: number) =>
-  prisma.student.findUnique({ where: { userId }, include: { classSection: true, transportRoute: transportRouteInclude } });
+  prisma.student.findUnique({ where: { userId }, include: { classSection: true, transportRoute: transportRouteInclude, house: houseSelect } });
 
 // Shared shape for the optional profile fields on both create and update — keeps the
 // two functions from drifting out of sync as fields get added.
@@ -46,6 +57,7 @@ export interface StudentProfileFields {
   nationality?: string;
   previousSchool?: string;
   admissionDate?: Date;
+  houseId?: number | null;
 }
 
 // Starting password for a new student's login: date of birth as DDMMYYYY (what the family

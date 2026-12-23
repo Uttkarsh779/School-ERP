@@ -39,6 +39,8 @@ import CertificatesTab from "./certificates/CertificatesTab";
 import StudentPrivacyTab from "./privacy/StudentPrivacyTab";
 import DocumentsTab from "./records/DocumentsTab";
 import HealthTab from "./records/HealthTab";
+import EditLogTab from "./history/EditLogTab";
+import { useSetStudentEditPermissionMutation } from "../../../../store/api/studentEdit.api";
 import StudentPhotoModal from "./photos/StudentPhotoModal";
 import { useIdCards } from "../../../../components/shared/Print/useIdCards";
 import { inr } from "./history/historyFormat";
@@ -84,7 +86,18 @@ const StudentDetailPage = () => {
     isError: isHistoryError,
     refetch: refetchHistory,
   } = useGetStudentHistoryQuery(studentId, { skip: !studentId });
-  const [tab, setTab] = useState<"overview" | "attendance" | "exams" | "fees" | "transport" | "documents" | "health" | "certificates" | "privacy">("overview");
+  const [tab, setTab] = useState<"overview" | "attendance" | "exams" | "fees" | "transport" | "documents" | "health" | "certificates" | "privacy" | "changes">("overview");
+  const [setSelfEdit, { isLoading: savingSelfEdit }] = useSetStudentEditPermissionMutation();
+  const toggleSelfEdit = async () => {
+    if (!student) return;
+    const next = !student.canEditProfile;
+    try {
+      await setSelfEdit({ studentIds: [student.id], allowed: next }).unwrap();
+      toast.success(next ? `${student.name} can now ask to change their details` : `${student.name} can no longer send change requests`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't change the setting"));
+    }
+  };
   const { data: classSections } = useGetClassSectionsQuery();
   const { data: transportRoutes } = useGetTransportRoutesQuery();
   const { data: villages } = useGetVillagesQuery();
@@ -178,6 +191,7 @@ const StudentDetailPage = () => {
         contactNumber: student.contactNumber || "",
         nationality: student.nationality || "",
         previousSchool: student.previousSchool || "",
+        houseId: student.houseId ? String(student.houseId) : "",
       });
       setIsEditModalOpen(true);
     }
@@ -234,6 +248,7 @@ const StudentDetailPage = () => {
         contactNumber: values.contactNumber || undefined,
         nationality: values.nationality || undefined,
         previousSchool: values.previousSchool || undefined,
+        houseId: values.houseId ? Number(values.houseId) : null,
       }).unwrap();
 
       toast.success("Student profile updated successfully.");
@@ -361,6 +376,18 @@ const StudentDetailPage = () => {
                   End transport
                 </Button>
               )}
+              {can("students.permissions") && (
+                <Button
+                  size="sm"
+                  variant={student.canEditProfile ? "secondary" : "outline"}
+                  icon={<Icon name="users" size={15} />}
+                  isLoading={savingSelfEdit}
+                  onClick={toggleSelfEdit}
+                  title="Whether this student can send requests to change their contact and family details from their own login"
+                >
+                  {student.canEditProfile ? "Self-edit: on" : "Self-edit: off"}
+                </Button>
+              )}
               {student.fatherContact && (
                 <a className={styles.callLink} href={`tel:${student.fatherContact}`}>
                   <Icon name="phone" size={15} /> Call father
@@ -381,6 +408,7 @@ const StudentDetailPage = () => {
                 ["health", "Health"],
                 ["certificates", "Certificates"],
                 ["privacy", "Privacy"],
+                ["changes", "Changes"],
               ] as const
             )
               .filter(
@@ -441,6 +469,8 @@ const StudentDetailPage = () => {
             <CertificatesTab studentId={student.id} />
           ) : tab === "privacy" ? (
             <StudentPrivacyTab studentId={student.id} />
+          ) : tab === "changes" ? (
+            <EditLogTab studentId={student.id} />
           ) : isHistoryLoading ? (
             <Spinner />
           ) : isHistoryError || !history ? (
@@ -505,9 +535,9 @@ const StudentDetailPage = () => {
       {isTransportModalOpen && (
         <Modal title="Manage Student Transport & Location Fee" onClose={() => setIsTransportModalOpen(false)}>
           <form onSubmit={onTransportSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <FormSection title="1. Bus Route Assignment">
+            <FormSection title="1. Vehicle Route Assignment">
               <Select
-                label="Transport Bus Route"
+                label="Transport Vehicle Route"
                 value={selectedRouteId}
                 onChange={(e) => setSelectedRouteId(e.target.value)}
                 options={routeOptions}

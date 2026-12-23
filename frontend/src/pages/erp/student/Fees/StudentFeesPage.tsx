@@ -53,6 +53,7 @@ interface ChartMonth {
   isBilled: boolean;
   status: MonthStatus;
   statusReason?: string;
+  oldRecords?: boolean;
   baseAmount: number;
   discountAmount: number;
   lateFeeAmount: number;
@@ -654,7 +655,9 @@ const StudentFeesPage = () => {
                           </strong>
                           <small>
                             {na
-                              ? m.statusReason || "Not applicable"
+                              ? m.oldRecords
+                                ? "Settled in the school's old fee records"
+                                : m.statusReason || "Not applicable"
                               : m.status === "PAID"
                                 ? "Paid in full"
                                 : m.status === "UNBILLED"
@@ -664,7 +667,7 @@ const StudentFeesPage = () => {
                         </span>
                         <span className={styles.itemEnd}>
                           <span className={styles.itemAmt}>{na ? "—" : inr(monthAmount(m))}</span>
-                          <Badge tone={STATUS[m.status].tone}>{STATUS[m.status].label}</Badge>
+                          <Badge tone={m.oldRecords ? "success" : STATUS[m.status].tone}>{m.oldRecords ? "Settled" : STATUS[m.status].label}</Badge>
                         </span>
                         {!na && (
                           <span className={`${styles.chev} ${open ? styles.chevOpen : ""}`} aria-hidden="true">

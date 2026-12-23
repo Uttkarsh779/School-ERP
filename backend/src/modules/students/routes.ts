@@ -14,6 +14,7 @@ import {
   postStudentsBulkImport,
 } from "./controller";
 import { getStudentHistory } from "./historyService";
+import profileEditRoutes from "./profileEditRoutes";
 import { findIdConflict, idConflictMessage, setStudentPhoto, suggestNextAdmissionNo } from "./service";
 import type { CustomRequest } from "../../middleware/auth";
 import type { Response } from "express";
@@ -23,6 +24,8 @@ const upload = multer({ storage: multer.memoryStorage() });
 const router = Router();
 
 router.use(authenticateToken);
+// Houses, edit permissions, change requests, change log (before the "/:id" routes).
+router.use(profileEditRoutes);
 
 // GET routes: authorization is resource-scoped (teacher = own class, parent = own
 // child, student = self), checked inside the controller — see getStudents/getStudent.

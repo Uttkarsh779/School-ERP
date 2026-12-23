@@ -35,7 +35,7 @@ const DEFAULT_FACILITIES = [
   { title: "Science & Computer Labs", description: "Fully equipped physics, chemistry, biology and computer labs for hands-on experiments and coding.", iconName: "layers", order: 2 },
   { title: "Sports & Playgrounds", description: "Large playground, courts for basketball and badminton, and trained coaches for athletics and games.", iconName: "star", order: 3 },
   { title: "Library", description: "Thousands of books, magazines and reference titles with a quiet reading area for every age group.", iconName: "graduationCap", order: 4 },
-  { title: "Safe Transport", description: "GPS-tracked school buses with trained drivers and attendants covering nearby villages and towns.", iconName: "bus", order: 5 },
+  { title: "Safe Transport", description: "School vehicles on fixed routes covering nearby villages, with trained drivers.", iconName: "bus", order: 5 },
   { title: "Music, Art & Dance", description: "Dedicated rooms for music, dance and fine arts, plus a stage for annual functions and assemblies.", iconName: "users", order: 6 },
 ];
 
@@ -124,8 +124,9 @@ const parseFields = (specs: Record<string, FieldSpec>, body: Record<string, unkn
 const SETTINGS_FIELDS: Record<string, FieldSpec> = {
   schoolName: { type: "text", max: 120, required: true, min: 2 },
   tagline: { type: "text", max: 160, required: true },
-  boardName: { type: "text", max: 60, required: true },
-  affiliationNo: { type: "text", max: 60, required: true },
+  // Optional: a recognised school may have no board affiliation to show. Blank is saved as "".
+  boardName: { type: "text", max: 60 },
+  affiliationNo: { type: "text", max: 60 },
   schoolCode: { type: "text", max: 60 },
   establishedYear: { type: "int", min: 1800, max: 2100 },
   academicSession: { type: "text", max: 20 },
@@ -191,6 +192,7 @@ export const parseStats = (raw: unknown) => {
 
 export const parseSettingsUpdate = (body: Record<string, unknown>) => {
   const out = parseFields(SETTINGS_FIELDS, body, true);
+  for (const key of ["boardName", "affiliationNo"]) if (out[key] === null) out[key] = "";
   if (body.mapEmbedUrl !== undefined) out.mapEmbedUrl = parseMapEmbed(body.mapEmbedUrl);
   if (body.stats !== undefined) out.stats = parseStats(body.stats);
   if (typeof out.email === "string" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) throw httpError(400, "Enter a valid email address");

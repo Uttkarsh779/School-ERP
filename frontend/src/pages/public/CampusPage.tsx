@@ -7,9 +7,9 @@ import { usePageTitle, useSite } from "./useSite";
 import s from "./site.module.css";
 
 const SAFETY = [
-  "CCTV coverage across the campus and in school buses",
+  "CCTV coverage across the campus",
   "Visitor register and controlled entry at the gate",
-  "GPS-tracked buses with trained drivers and attendants",
+  "School vehicles on fixed routes with trained drivers",
   "First-aid room and regular health check-ups",
   "Fire-safety equipment and periodic evacuation drills",
   "Female staff for supervision of young children",

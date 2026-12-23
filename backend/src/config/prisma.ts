@@ -45,15 +45,18 @@ class RetryingPool extends Pool {
 
 //supabase 
 
+// A database on this computer (a local copy for testing or seeding) has no SSL; every other
+// host gets Supabase's certificate check, as before.
+const isLocalDb = /@(localhost|127\.0\.0\.1)(:\d+)?\//.test(process.env.DATABASE_URL);
+
 const pool = new RetryingPool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    ca: fs.readFileSync(
-      path.resolve(__dirname, "../../supabase-ca.crt"),
-      "utf8"
-    ),
-    rejectUnauthorized: true,
-  },
+  ssl: isLocalDb
+    ? false
+    : {
+        ca: fs.readFileSync(path.resolve(__dirname, "../../supabase-ca.crt"), "utf8"),
+        rejectUnauthorized: true,
+      },
   max: 10,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 15_000,

@@ -43,3 +43,6 @@ backend/src/generated/prisma/
 # Temporary / Scratch error files
 errors.txt
 capture_errors.js
+
+# School data: student records, Aadhaar, dues lists, database backups. Never commit.
+docs/data/

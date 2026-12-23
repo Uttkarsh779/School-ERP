@@ -61,7 +61,7 @@ const HomePage = () => {
             </div>
             <div className={s.heroMeta}>
               <span>
-                <SiteIcon name="award" size={17} /> {settings.boardName} affiliated
+                <SiteIcon name="award" size={17} /> {settings.boardName ? `${settings.boardName} affiliated` : "Nursery to Class X"}
               </span>
               <span>
                 <SiteIcon name="calendar" size={17} /> Since {settings.establishedYear}
@@ -155,7 +155,7 @@ const HomePage = () => {
           <SectionHead
             eyebrow="Academics"
             title="A clear path from first steps to board exams"
-            lead={`Following the ${settings.boardName} curriculum, with care at every stage of your child's growth.`}
+            lead={`Following ${settings.boardName ? `the ${settings.boardName}` : "a well-planned"} curriculum, with care at every stage of your child's growth.`}
           />
           <div className={s.grid3}>
             {ACADEMIC_STAGES.slice(0, 3).map((st, i) => (

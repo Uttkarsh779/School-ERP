@@ -8,6 +8,18 @@ interface ApiEnvelope<T> {
 
 const feeTags = ["Fee", "Parent", "Student"] as any;
 
+export interface PreviousDues {
+  configured: boolean; // false until "Bill fees in this system from" is set
+  billingFrom: string | null; // e.g. "January 2027"
+  billedOn: string | null; // the bill month they sit on, e.g. "December 2026"
+  chargeId: number | null;
+  amount: number;
+  waived: number;
+  paid: number;
+  outstanding: number;
+  minimum: number; // paid + waived: the lowest it can be set to
+}
+
 export interface FeeOverview {
   month: { year: number; month: number };
   collectedToday: number;
@@ -90,6 +102,8 @@ export interface LateFeeRule {
   feeType: "FIXED" | "DAILY" | "SLAB";
   amount: number;
   slabsJson: string | null;
+  fineAfterDay: number | null;
+  isActive: boolean;
   createdAt: string;
 }
 
@@ -163,6 +177,37 @@ export interface DayBook {
   refunds: { id: number; refundNumber: string; processedAt: string | null; student: string; admissionNo: string; amount: number; reason: string }[];
 }
 
+// Demand bills (fees/demandBillService.ts): what each student owes for a month, class-wise.
+export interface DemandBill {
+  studentId: number;
+  name: string;
+  admissionNo: string;
+  rollNo: string;
+  className: string;
+  section: string;
+  fatherName: string | null;
+  mobile: string | null;
+  village: string | null;
+  invoiceNumber: string | null;
+  billed: boolean;
+  dueDate: string;
+  lines: { head: string; amount: number }[];
+  currentTotal: number;
+  currentPaid: number;
+  backDues: number;
+  backDuesUpTo: string | null;
+  lateFee: number;
+  advance: number;
+  totalPayable: number;
+}
+export interface DemandBillBatch {
+  period: { month: number; year: number; label: string; code: string };
+  sessionName: string;
+  lateFeeNote: string | null;
+  showDueDate?: boolean;
+  bills: DemandBill[];
+}
+
 export const feesApi = erpApi.injectEndpoints({
   endpoints: (builder) => ({
     getFeeOverview: builder.query<FeeOverview, void>({
@@ -202,10 +247,15 @@ export const feesApi = erpApi.injectEndpoints({
     }),
     createLateFeeRule: builder.mutation<
       LateFeeRule,
-      { sessionId: number; gracePeriodDays: number; feeType: string; amount: number; slabsJson?: Array<{ uptoDays: number | null; amount: number }> }
+      { sessionId: number; fineAfterDay: number; feeType: string; amount: number; slabsJson?: Array<{ uptoDays: number | null; amount: number }> }
     >({
       query: (body) => ({ url: "fees/late-fee-rules", method: "POST", body }),
       transformResponse: (res: ApiEnvelope<LateFeeRule>) => res.data,
+      invalidatesTags: feeTags,
+    }),
+    setLateFeeActive: builder.mutation<LateFeeRule | null, { sessionId: number; active: boolean }>({
+      query: (body) => ({ url: "fees/late-fee-rules/active", method: "PATCH", body }),
+      transformResponse: (res: ApiEnvelope<LateFeeRule | null>) => res.data,
       invalidatesTags: feeTags,
     }),
     getFeeHeads: builder.query<IFeeHead[], void>({
@@ -299,7 +349,7 @@ export const feesApi = erpApi.injectEndpoints({
       transformResponse: (res: ApiEnvelope<IInvoice[]>) => res.data,
       providesTags: feeTags,
     }),
-    getFeeDefaulters: builder.query<any[], { classSectionId?: number } | void>({
+    getFeeDefaulters: builder.query<any[], { classSectionId?: number; scope?: "all" } | void>({
       query: (params) => ({ url: "fee-payments/defaulters", params: params ?? undefined }),
       transformResponse: (res: ApiEnvelope<any[]>) => res.data,
       providesTags: feeTags,
@@ -312,6 +362,11 @@ export const feesApi = erpApi.injectEndpoints({
     getDayBook: builder.query<DayBook, { from: string; to: string }>({
       query: (params) => ({ url: "fees/reports/day-book", params }),
       transformResponse: (res: ApiEnvelope<DayBook>) => res.data,
+      providesTags: feeTags,
+    }),
+    getDemandBills: builder.query<DemandBillBatch, { sessionId: number; month: number; year: number; classSectionId?: number }>({
+      query: (params) => ({ url: "fees/demand-bills", params }),
+      transformResponse: (res: ApiEnvelope<DemandBillBatch>) => res.data,
       providesTags: feeTags,
     }),
     getAuditLogs: builder.query<any[], void>({
@@ -354,12 +409,23 @@ export const feesApi = erpApi.injectEndpoints({
       invalidatesTags: feeTags,
     }),
     // Monthly billing settings (automatic generation) and corrections (reversalService).
+    // Previous dues from the old fee records (one charge on the month before billing started).
+    getPreviousDues: builder.query<PreviousDues, number>({
+      query: (studentId) => `fees/students/${studentId}/previous-dues`,
+      transformResponse: (res: ApiEnvelope<PreviousDues>) => res.data,
+      providesTags: feeTags,
+    }),
+    setPreviousDues: builder.mutation<PreviousDues, { studentId: number; amount: number; reason: string }>({
+      query: ({ studentId, ...body }) => ({ url: `fees/students/${studentId}/previous-dues`, method: "PUT", body }),
+      transformResponse: (res: ApiEnvelope<PreviousDues>) => res.data,
+      invalidatesTags: feeTags,
+    }),
     getBillingSettings: builder.query<BillingSettings, void>({
       query: () => "fees/billing-settings",
       transformResponse: (res: ApiEnvelope<BillingSettings>) => res.data,
       providesTags: feeTags,
     }),
-    updateBillingSettings: builder.mutation<BillingSettings, Partial<Pick<BillingSettings, "autoGenerate" | "generateDay" | "dueDay">>>({
+    updateBillingSettings: builder.mutation<BillingSettings, Partial<Pick<BillingSettings, "autoGenerate" | "generateDay" | "dueDay" | "billingFrom">>>({
       query: (body) => ({ url: "fees/billing-settings", method: "PUT", body }),
       transformResponse: (res: ApiEnvelope<BillingSettings>) => res.data,
       invalidatesTags: feeTags,
@@ -410,6 +476,7 @@ export interface BillingSettings {
   autoGenerate: boolean;
   generateDay: number;
   dueDay: number;
+  billingFrom: string | null; // "YYYY-MM": first month billed in this system
   lastAutoRunPeriod: string | null;
   lastAutoRunAt: string | null;
   lastAutoRunSummary: string | null;
@@ -422,6 +489,9 @@ export interface BulkBillResult {
 
 export const {
   useGetDayBookQuery,
+  useLazyGetDemandBillsQuery,
+  useGetPreviousDuesQuery,
+  useSetPreviousDuesMutation,
   useGetBillingSettingsQuery,
   useUpdateBillingSettingsMutation,
   useCancelPaymentMutation,
@@ -467,4 +537,5 @@ export const {
   useProcessRefundMutation,
   useGetLateFeeRulesQuery,
   useCreateLateFeeRuleMutation,
+  useSetLateFeeActiveMutation,
 } = feesApi;

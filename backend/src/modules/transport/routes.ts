@@ -3,6 +3,7 @@ import { authenticateToken } from "../../middleware/auth";
 import { allow } from "../../config/permissions";
 import { asyncHandler } from "../../utils/asyncHandler";
 import {
+  getDaily,
   getTransportRoutes,
   getVehicles,
   patchAssignStudent,
@@ -11,6 +12,7 @@ import {
   postEndStudentTransport,
   postTransportRoute,
   postVehicle,
+  putRouteVillages,
 } from "./controller";
 
 const router = Router();
@@ -22,8 +24,12 @@ router.use(authenticateToken);
 router.get("/routes", asyncHandler(getTransportRoutes));
 router.get("/vehicles", asyncHandler(getVehicles));
 
+// Daily transport report (who came by which vehicle / trip / village), from class attendance.
+router.get("/daily", allow("transport.view"), asyncHandler(getDaily));
+
 router.post("/routes", allow("transport.edit"), asyncHandler(postTransportRoute));
 router.patch("/routes/:id", allow("transport.edit"), asyncHandler(patchTransportRoute));
+router.put("/routes/:id/villages", allow("transport.edit"), asyncHandler(putRouteVillages));
 
 router.post("/vehicles", allow("transport.edit"), asyncHandler(postVehicle));
 router.patch("/vehicles/:id", allow("transport.edit"), asyncHandler(patchVehicle));

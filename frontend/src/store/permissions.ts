@@ -18,6 +18,8 @@ export const PERMISSIONS = {
 
   "students.view": [SA, AD, PR, AC],
   "students.edit": [SA, AD],
+  "students.permissions": [SA, AD, PR],
+  "houses.manage": [SA, AD, PR],
   "staff.view": [SA, AD, PR],
   "leaves.manage": [SA, AD, PR],
   staffAttendance: [SA, AD, PR],

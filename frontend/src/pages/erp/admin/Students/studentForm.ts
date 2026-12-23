@@ -20,6 +20,7 @@ export interface StudentFormValues {
   contactNumber: string;
   nationality: string;
   previousSchool: string;
+  houseId: string;
 }
 
 export const emptyStudentFormValues: StudentFormValues = {
@@ -42,4 +43,5 @@ export const emptyStudentFormValues: StudentFormValues = {
   contactNumber: "",
   nationality: "Indian",
   previousSchool: "",
+  houseId: "",
 };

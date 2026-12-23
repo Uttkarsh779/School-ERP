@@ -167,9 +167,15 @@ export const getCollectionReport = async (startDate?: Date, endDate?: Date) => {
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // A defaulter has at least one charge PAST its due date that isn't fully paid.
-export const getDefaultersReport = async (classSectionId?: number) => {
+// Students with unpaid fees. By default only charges past their due date count (defaulters,
+// admit-card checks); with includeNotDue every open charge counts, so bills issued but not yet
+// due (e.g. December's bill due 10 Jan) still show on the dues list.
+export const getDefaultersReport = async (classSectionId?: number, opts: { includeNotDue?: boolean } = {}) => {
   const now = new Date();
-  const overdue = { status: { in: [ChargeStatus.UNPAID, ChargeStatus.PARTIALLY_PAID] }, dueDate: { lt: now } };
+  const overdue = {
+    status: { in: [ChargeStatus.UNPAID, ChargeStatus.PARTIALLY_PAID] },
+    ...(opts.includeNotDue ? {} : { dueDate: { lt: now } }),
+  };
   const studentsWithDues = await prisma.student.findMany({
     where: {
       classSectionId: classSectionId ?? undefined,
@@ -193,6 +199,9 @@ export const getDefaultersReport = async (classSectionId?: number) => {
 
   return studentsWithDues.map((s: any) => {
     const totalDue = s.feeCharges.reduce((sum: number, c: any) => sum + (outstandingById.get(c.id) ?? 0), 0);
+    const overdueAmount = s.feeCharges
+      .filter((c: any) => new Date(c.dueDate) < now)
+      .reduce((sum: number, c: any) => sum + (outstandingById.get(c.id) ?? 0), 0);
     const oldestDue = s.feeCharges.reduce(
       (min: Date | null, c: any) => (!min || c.dueDate < min ? c.dueDate : min),
       null as Date | null
@@ -215,8 +224,10 @@ export const getDefaultersReport = async (classSectionId?: number) => {
       )],
       overdueChargesCount: s.feeCharges.length,
       totalDue,
+      overdueAmount,
+      isOverdue: overdueAmount > 0,
       oldestDueDate: oldestDue,
-      daysOverdue: oldestDue ? Math.floor((now.getTime() - new Date(oldestDue).getTime()) / 86_400_000) : 0,
+      daysOverdue: oldestDue ? Math.max(0, Math.floor((now.getTime() - new Date(oldestDue).getTime()) / 86_400_000)) : 0,
     };
   });
 };

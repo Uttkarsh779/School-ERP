@@ -268,3 +268,6 @@ const showPreview = (html: string) => {
 
 // Prints a complete HTML document ("Save as PDF" in the print dialog gives a PDF).
 export const printHtml = (html: string) => (usePreview() ? showPreview(html) : printInHiddenFrame(html));
+
+// Always opens the on-screen preview first (on a computer too), with Print / Save as PDF in its bar.
+export const previewHtml = (html: string) => showPreview(html);

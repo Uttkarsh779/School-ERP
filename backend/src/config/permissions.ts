@@ -18,6 +18,8 @@ export const PERMISSIONS = {
 
   "students.view": [SA, AD, PR, AC],
   "students.edit": [SA, AD], // admit, edit, photos, logins, mark left
+  "students.permissions": [SA, AD, PR], // let class teachers edit / students request changes; review those requests
+  "houses.manage": [SA, AD, PR], // school houses: add, rename, colour; assign students in bulk
   "staff.view": [SA, AD, PR], // staff create/edit stay Super Admin only
   "leaves.manage": [SA, AD, PR], // every leave request; approve or reject
   staffAttendance: [SA, AD, PR], // staff attendance register (entered from the paper register)

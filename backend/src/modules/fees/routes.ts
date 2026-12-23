@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { getDayBook } from "./dayBookService";
+import { getDemandBills } from "./demandBillService";
+import { getPreviousDues, setPreviousDues } from "./previousDuesService";
 import { authenticateToken, authorizeRoles } from "../../middleware/auth";
 import { allow } from "../../config/permissions";
 import { asyncHandler } from "../../utils/asyncHandler";
@@ -55,6 +57,7 @@ router.post("/fees/preview-invoice", allow("fees.view"), asyncHandler(controller
 // Late Fee Rules
 router.get("/fees/late-fee-rules", allow("fees.view"), asyncHandler(controller.getLateFeeRules));
 router.post("/fees/late-fee-rules", allow("fees.configure"), asyncHandler(controller.postLateFeeRule));
+router.patch("/fees/late-fee-rules/active", allow("fees.configure"), asyncHandler(controller.patchLateFeeActive));
 
 // Fee Charges & Due Summaries
 router.post("/fees/charges/generate", allow("fees.collect"), asyncHandler(controller.postGenerateCharges));
@@ -157,6 +160,31 @@ router.get(
   allow("fees.view"),
   asyncHandler(async (req: CustomRequest, res: Response) => {
     res.json({ success: true, data: await getDayBook(req.query.from, req.query.to) });
+  })
+);
+// Demand bills for a month, class-wise: this month's fees, back dues, late fine and advance.
+// Previous dues (from the old fee records): anyone with fee access sees them; only the
+// Super Admin corrects the amount.
+router.get(
+  "/fees/students/:studentId/previous-dues",
+  allow("fees.view"),
+  asyncHandler(async (req: CustomRequest, res: Response) => {
+    res.json({ success: true, data: await getPreviousDues(Number(req.params.studentId)) });
+  })
+);
+router.put(
+  "/fees/students/:studentId/previous-dues",
+  authorizeRoles(["SUPER_ADMIN"]),
+  asyncHandler(async (req: CustomRequest, res: Response) => {
+    const data = await setPreviousDues(req.user!, Number(req.params.studentId), req.body?.amount, req.body?.reason);
+    res.json({ success: true, message: "Previous dues updated", data });
+  })
+);
+router.get(
+  "/fees/demand-bills",
+  allow("fees.view"),
+  asyncHandler(async (req: CustomRequest, res: Response) => {
+    res.json({ success: true, data: await getDemandBills(req.query) });
   })
 );
 router.get("/fee-payments/defaulters", allow("fees.view"), asyncHandler(controller.getDefaultersReport));

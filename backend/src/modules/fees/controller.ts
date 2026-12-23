@@ -579,7 +579,7 @@ export const getCollectionReport = async (req: CustomRequest, res: Response) => 
 
 export const getDefaultersReport = async (req: CustomRequest, res: Response) => {
   const classSectionId = req.query.classSectionId ? Number(req.query.classSectionId) : undefined;
-  const report = await ledgerService.getDefaultersReport(classSectionId);
+  const report = await ledgerService.getDefaultersReport(classSectionId, { includeNotDue: req.query.scope === "all" });
   res.json({ success: true, data: report });
 };
 
@@ -649,7 +649,6 @@ export const postExtendDueDate = async (req: CustomRequest, res: Response) => {
 // Transport Villages & Student Assignment Endpoints
 export const getTransportVillages = async (req: CustomRequest, res: Response) => {
   const includeInactive = req.query.includeInactive === "true";
-  await transportVillageService.seedDefaultVillages();
   const villages = await transportVillageService.listVillages(includeInactive);
   res.json({ success: true, data: villages });
 };
@@ -769,7 +768,7 @@ export const getLateFeeRules = async (req: CustomRequest, res: Response) => {
 };
 
 export const postLateFeeRule = async (req: CustomRequest, res: Response) => {
-  const { sessionId, gracePeriodDays, feeType, amount, slabsJson } = req.body;
+  const { sessionId, fineAfterDay, feeType, amount, slabsJson } = req.body;
   if (!sessionId || !feeType || amount === undefined) {
     res.status(400).json({ success: false, message: "sessionId, feeType, and amount are required" });
     return;
@@ -782,8 +781,9 @@ export const postLateFeeRule = async (req: CustomRequest, res: Response) => {
     res.status(400).json({ success: false, message: "amount must be 0 or more" });
     return;
   }
-  if (gracePeriodDays !== undefined && (!Number.isInteger(Number(gracePeriodDays)) || Number(gracePeriodDays) < 0)) {
-    res.status(400).json({ success: false, message: "gracePeriodDays must be a whole number of 0 or more" });
+  const day = Number(fineAfterDay);
+  if (!Number.isInteger(day) || day < 1 || day > 28) {
+    res.status(400).json({ success: false, message: "Enter the date after which the late fine applies: a day between 1 and 28" });
     return;
   }
   if (feeType === "SLAB") {
@@ -796,12 +796,23 @@ export const postLateFeeRule = async (req: CustomRequest, res: Response) => {
   }
   const rule = await feeStructureService.createLateFeeRule({
     sessionId: Number(sessionId),
-    gracePeriodDays: gracePeriodDays !== undefined && gracePeriodDays !== "" ? Number(gracePeriodDays) : 10,
+    fineAfterDay: day,
     feeType,
     amount: Number(amount),
     slabsJson: typeof slabsJson === "string" ? slabsJson : slabsJson ? JSON.stringify(slabsJson) : undefined,
   });
   res.status(201).json({ success: true, data: rule });
+};
+
+export const patchLateFeeActive = async (req: CustomRequest, res: Response) => {
+  const sessionId = Number(req.body?.sessionId);
+  const active = req.body?.active;
+  if (!Number.isInteger(sessionId) || sessionId <= 0 || typeof active !== "boolean") {
+    res.status(400).json({ success: false, message: "sessionId and active (true/false) are required" });
+    return;
+  }
+  const rule = await feeStructureService.setLateFeeActive(sessionId, active);
+  res.json({ success: true, message: active ? "Late fine turned on" : "Late fine turned off", data: rule });
 };
 
 export const getStudentMonthsChart = async (req: CustomRequest, res: Response) => {

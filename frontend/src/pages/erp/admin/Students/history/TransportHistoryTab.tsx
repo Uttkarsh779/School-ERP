@@ -43,7 +43,7 @@ const TransportHistoryTab = ({
       <TransportInfoCard student={student} activeAssignment={active} onAssignTransport={onManageTransport} />
       {onEndTransport && (active || student.transportRoute) && (
         <div className={styles.endBar}>
-          <span className={styles.muted}>Student no longer needs the bus? Ending transport stops the transport fee after the last day.</span>
+          <span className={styles.muted}>Student no longer needs the vehicle? Ending transport stops the transport fee after the last day.</span>
           <Button size="sm" variant="outline" onClick={onEndTransport}>
             End transport
           </Button>

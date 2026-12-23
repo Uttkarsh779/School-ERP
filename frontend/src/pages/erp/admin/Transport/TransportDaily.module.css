@@ -1,0 +1,145 @@
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.tile {
+  border: 1px solid var(--erp-border);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+  background: var(--erp-surface, #fff);
+}
+
+.tileLabel {
+  font-size: 0.78rem;
+  color: var(--erp-text-muted);
+}
+
+.tileValue {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tileSub {
+  font-size: 0.75rem;
+  color: var(--erp-text-muted);
+}
+
+.good { color: var(--erp-success-700, #15803d); }
+.bad { color: var(--erp-danger-700, #b42318); }
+.warnText { color: var(--erp-warning-700, #b45309); }
+
+.notice {
+  border: 1px solid var(--erp-warning-300, #fcd34d);
+  background: var(--erp-warning-50, #fffbeb);
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.grid th,
+.grid td {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--erp-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.grid th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--erp-text-muted);
+  white-space: nowrap;
+}
+
+.num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.vehRow {
+  cursor: pointer;
+}
+
+.vehRow:hover {
+  background: var(--erp-surface-muted, #f7f9f8);
+}
+
+.tripRow td {
+  background: var(--erp-surface-muted, #f7f9f8);
+}
+
+.tripRow td:first-child {
+  padding-left: 1.6rem;
+}
+
+.villages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+
+.chip {
+  font-size: 0.78rem;
+  border: 1px solid var(--erp-border);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  background: var(--erp-surface, #fff);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--erp-text-muted);
+  font-size: 0.82rem;
+}
+
+.bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--erp-border);
+  overflow: hidden;
+  margin-top: 4px;
+  min-width: 70px;
+}
+
+.barFill {
+  height: 100%;
+  background: var(--erp-primary-600, #1f6f4a);
+}
+
+.barOver {
+  background: var(--erp-danger-600, #d92d20);
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 1.25rem;
+}
+
+.issueList {
+  margin: 0.25rem 0 0.75rem;
+  padding-left: 1.1rem;
+  font-size: 0.88rem;
+}

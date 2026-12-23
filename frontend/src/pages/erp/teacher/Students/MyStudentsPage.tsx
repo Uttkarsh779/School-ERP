@@ -11,6 +11,8 @@ import StudentSummaryCard from "../../../../components/shared/StudentSummaryCard
 import card from "../../../../components/shared/StudentProfileView/StudentProfileView.module.css";
 import HealthAlertBox, { hasHealthAlert } from "../../admin/Students/records/HealthAlert";
 import type { HealthAlert } from "../../../../store/api/studentRecords.api";
+import TeacherEditStudentModal from "./TeacherEditStudentModal";
+import ProfileRequestsPanel from "../../../../components/shared/ProfileRequests/ProfileRequestsPanel";
 
 const healthSummary = (a: HealthAlert | null) =>
   [a?.allergies && `Allergies: ${a.allergies}`, a?.conditions && `Conditions: ${a.conditions}`, a?.emergencyMedicine && `Emergency medicine: ${a.emergencyMedicine}`, a?.dietary && `Diet: ${a.dietary}`]
@@ -40,6 +42,7 @@ const MyStudentsPage = () => {
   const [classId, setClassId] = useState<number | null>(params.get("classSectionId") ? Number(params.get("classSectionId")) : null);
   const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
 
   useEffect(() => {
     if (classId || classes.length === 0) return;
@@ -54,6 +57,7 @@ const MyStudentsPage = () => {
   }, [roster, search]);
 
   const isClassTeacher = roster?.access === "CLASS_TEACHER";
+  const canEdit = isClassTeacher && !!roster?.canEdit;
 
   const columns: TableColumn<Row>[] = [
     { key: "rollNo", label: "Roll" },
@@ -72,7 +76,10 @@ const MyStudentsPage = () => {
                 </span>
               )}
             </span>
-            <span className={styles.muted}>Adm {s.admissionNo}</span>
+            <span className={styles.muted}>
+              Adm {s.admissionNo}
+              {s.house ? ` · ${s.house.name}` : ""}
+            </span>
           </span>
         </button>
       ),
@@ -102,9 +109,16 @@ const MyStudentsPage = () => {
       key: "actions",
       label: "",
       render: (s) => (
-        <Button size="sm" variant="outline" onClick={() => setViewing(s.id)}>
-          View
-        </Button>
+        <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+          <Button size="sm" variant="outline" onClick={() => setViewing(s.id)}>
+            View
+          </Button>
+          {canEdit && (
+            <Button size="sm" variant="outline" icon={<Icon name="edit" size={14} />} onClick={() => setEditing(s.id)}>
+              Edit
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
@@ -151,7 +165,14 @@ const MyStudentsPage = () => {
         </Card>
       )}
 
+      {canEdit && !!roster?.pendingRequests && classId && (
+        <Card title={`Change requests from your students (${roster.pendingRequests})`} subtitle="Check each change, then approve to update the record, or reject with a reason the student will see.">
+          <ProfileRequestsPanel classSectionId={classId} />
+        </Card>
+      )}
+
       {viewing !== null && <StudentModal studentId={viewing} onClose={() => setViewing(null)} />}
+      {editing !== null && <TeacherEditStudentModal studentId={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 };

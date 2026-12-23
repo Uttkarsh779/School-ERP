@@ -4,6 +4,7 @@ import { useLazyCheckStudentIdsQuery } from "../../../../store/api/students.api"
 import { FormGrid, FormSection, Input, Select } from "../../../../components/ui";
 import type { SelectOption } from "../../../../components/ui";
 import type { StudentFormValues } from "./studentForm";
+import { useGetHousesQuery } from "../../../../store/api/studentEdit.api";
 
 const genderOptions: SelectOption[] = [
   { label: "Male", value: "MALE" },
@@ -41,6 +42,7 @@ const looksComplete = (key: IdKey, v: string) => (key === "aadharNumber" ? /^\d{
 // (and on leaving the field), and won't save while the clash remains. The server checks too.
 const StudentFormFields = ({ register, errors, classSectionOptions, admissionNoHint, studentId }: StudentFormFieldsProps) => {
   const [checkIds] = useLazyCheckStudentIdsQuery();
+  const { data: houses = [] } = useGetHousesQuery();
   const [warning, setWarning] = useState<Partial<Record<IdKey, string>>>({});
   const timers = useRef<Partial<Record<IdKey, number>>>({});
   const latest = useRef<Partial<Record<IdKey, string>>>({});
@@ -123,6 +125,11 @@ const StudentFormFields = ({ register, errors, classSectionOptions, admissionNoH
         <Input label="Blood Group" placeholder="e.g. O+" {...register("bloodGroup")} />
         <Select label="Category" options={categoryOptions} placeholder="Select category" {...register("category")} />
         <Input label="Nationality" placeholder="e.g. Indian" {...register("nationality")} />
+        <Select
+          label="House"
+          options={[{ label: "No house", value: "" }, ...houses.map((h) => ({ label: h.name, value: String(h.id) }))]}
+          {...register("houseId")}
+        />
       </FormGrid>
     </FormSection>
 

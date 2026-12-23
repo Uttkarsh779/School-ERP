@@ -1,6 +1,6 @@
 import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
-import { computeMonthBill, loadBillingContext, periodCodeFor, syncMonthInvoice } from "./billingService";
+import { billingFromLabel, computeMonthBill, loadBillingContext, periodCodeFor, periodKey, syncMonthInvoice } from "./billingService";
 import { createAuditLog } from "./ledgerService";
 import { publicMessage } from "../../utils/publicError";
 
@@ -148,6 +148,12 @@ export const cancelInvoice = async (actor: Actor, invoiceId: number, rawReason: 
 
 export const recalculateInvoice = async (actor: Actor, invoiceId: number) => {
   const { invoice, month, year, charges } = await loadMonth(prisma, invoiceId);
+  // Bills before the billing start month hold the dues carried in from the old software;
+  // re-working them from the fee structure would wipe those dues.
+  const billingFrom = (await prisma.feeBillingSetting.findUnique({ where: { id: 1 }, select: { billingFrom: true } }))?.billingFrom;
+  if (billingFrom && periodKey(year, month) < billingFrom) {
+    throw httpError(409, `This bill carries dues from the old fee records (before ${billingFromLabel(billingFrom)}), so it can't be recalculated`);
+  }
   await assertNothingPaid(charges);
   const waivers = charges.flatMap((c: any) => c.adjustments.filter((a: any) => MANUAL_WAIVERS.has(a.type) && !a.reversedAt));
   if (waivers.length) throw httpError(409, "This bill has waivers on it. Reverse them first (student → Fees), then recalculate.");

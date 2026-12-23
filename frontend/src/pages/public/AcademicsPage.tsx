@@ -13,7 +13,7 @@ const AcademicsPage = () => {
       <PageBanner
         crumb="Academics"
         title="Academics"
-        text={`A ${settings.boardName} curriculum delivered with care — strong concepts, regular practice and plenty of hands-on learning.`}
+        text={`A ${settings.boardName || "well-rounded"} curriculum delivered with care — strong concepts, regular practice and plenty of hands-on learning.`}
         image={IMAGES.smartClassroom}
       />
 
@@ -81,7 +81,7 @@ const AcademicsPage = () => {
 
       <section className={cx(s.section, s.sectionMist)}>
         <div className={s.container}>
-          <SectionHead eyebrow="Assessment" title="Fair, continuous evaluation" lead={`Assessment follows ${settings.boardName} guidelines and focuses on steady progress rather than one-time exams.`} />
+          <SectionHead eyebrow="Assessment" title="Fair, continuous evaluation" lead={`Assessment ${settings.boardName ? `follows ${settings.boardName} guidelines and ` : ""}focuses on steady progress rather than one-time exams.`} />
           <div className={s.grid4}>
             {ASSESSMENT.map((a, i) => (
               <Reveal key={a.title} delay={i * 80}>
