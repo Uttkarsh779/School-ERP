@@ -7,15 +7,17 @@ import { useGetDocumentSettingsQuery, useUpdateDocumentSettingsMutation, type Do
 import SettingsEditor from "../Cms/SettingsEditor";
 import BackupPanel from "./BackupPanel";
 import PrivacyPanel from "./PrivacyPanel";
+import StudentRecordsPanel from "./StudentRecordsPanel";
 import styles from "./SettingsPage.module.css";
 import { useCan } from "../../../../store/permissions";
 
 // School-wide settings. Module rules stay in their own pages (fee fines in Fees, weekly offs
 // in the calendar...); the Shortcuts tab links to them.
 
-type Tab = "school" | "documents" | "privacy" | "backup" | "shortcuts";
+type Tab = "school" | "students" | "documents" | "privacy" | "backup" | "shortcuts";
 const TABS: { key: Tab; label: string }[] = [
   { key: "school", label: "School profile" },
+  { key: "students", label: "Students" }, // houses, who may edit student details
   { key: "documents", label: "Signature & seal" },
   { key: "privacy", label: "Privacy" },
   { key: "backup", label: "Backup" }, // Super Admin only
@@ -184,7 +186,7 @@ const SettingsPage = () => {
   const can = useCan();
   const isSuperAdmin = useAppSelector((s) => s.auth.user?.role) === "SUPER_ADMIN";
   const [params, setParams] = useSearchParams();
-  const tabs = TABS.filter((t) => t.key !== "backup" || isSuperAdmin);
+  const tabs = TABS.filter((t) => (t.key !== "backup" || isSuperAdmin) && (t.key !== "students" || can("houses.manage") || can("students.permissions")));
   const tab = (tabs.find((t) => t.key === params.get("tab"))?.key ?? "school") as Tab;
 
   return (
@@ -212,6 +214,8 @@ const SettingsPage = () => {
 
       {tab === "school" ? (
         <SettingsEditor section="school" />
+      ) : tab === "students" ? (
+        <StudentRecordsPanel />
       ) : tab === "documents" ? (
         <DocumentSettingsPanel canEdit={isSuperAdmin} />
       ) : tab === "privacy" ? (

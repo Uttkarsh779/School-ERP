@@ -13,10 +13,13 @@ import {
   useGetCollectionPeriodOverviewQuery,
   useGetInvoicesQuery,
   usePreviewCollectionPeriodMutation,
+  useLazyGetDemandBillsQuery,
   type BulkBillResult,
   type CollectionPeriodPreview,
 } from "../../../../../store/api/fees.api";
 import { MONTH_NAMES, classLabel, fmtDate, getErrorMessage, humanize, inr } from "../feeUtils";
+import { useGetPublicWebsiteDataQuery } from "../../../../../store/api/cms.api";
+import { previewDemandBills } from "./demandBillPrint";
 import styles from "../Fees.module.css";
 import { useCan } from "../../../../../store/permissions";
 
@@ -38,6 +41,7 @@ const STATUS_TONE: Record<string, "success" | "warning" | "danger" | "info" | "n
 const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
   const canCollect = useCan()("fees.collect"); // the Principal sees bills but doesn't change them
   const { data: sessions } = useGetSessionsQuery();
+  const { data: website } = useGetPublicWebsiteDataQuery();
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [period, setPeriod] = useState<{ month: number; year: number } | null>(null);
   const [classId, setClassId] = useState("");
@@ -91,6 +95,8 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
     return (invoices ?? []).filter((inv) => {
       const csId = inv.student?.classSectionId ?? inv.student?.classSection?.id;
       return (
+        !!period &&
+        inv.collectionPeriodCode === `${MONTH_NAMES[period.month - 1].slice(0, 3).toUpperCase()}_${period.year}` &&
         (!classId || csId === Number(classId)) &&
         (!status || inv.status === status) &&
         (!q ||
@@ -99,7 +105,28 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
           inv.student?.admissionNo?.toLowerCase().includes(q))
       );
     });
-  }, [invoices, classId, status, search]);
+  }, [invoices, classId, status, search, period]);
+
+  const periodLabelText = period ? `${MONTH_NAMES[period.month - 1]} ${period.year}` : "";
+  // Demand bills for the chosen month and class (all classes when none is chosen), 3 to an A4 page.
+  const [fetchDemandBills, { isFetching: loadingDemand }] = useLazyGetDemandBillsQuery();
+  const printBills = async () => {
+    if (!period || !session) return;
+    try {
+      const batch = await fetchDemandBills({
+        sessionId: session.id,
+        month: period.month,
+        year: period.year,
+        classSectionId: classId ? Number(classId) : undefined,
+      }).unwrap();
+      if (!batch.bills.length) return toast.info("Nobody in this class has a bill or back dues for the month");
+      const unbilled = batch.bills.filter((b) => !b.billed).length;
+      if (unbilled) toast.warn(`${unbilled} student(s) have no ${periodLabelText} bill yet. Their demand bill shows back dues only. Generate missing bills first to include this month's fee.`);
+      await previewDemandBills(batch, website?.settings);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't load the demand bills"));
+    }
+  };
 
   const openPreview = async () => {
     if (!period || !session) return;
@@ -268,7 +295,6 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
     },
   ];
 
-  const periodLabelText = period ? `${MONTH_NAMES[period.month - 1]} ${period.year}` : "";
 
   return (
     <div className={styles.section}>
@@ -340,7 +366,15 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
         )}
       </Card>
 
-      <Card title="Fee bills" subtitle={session ? `Session ${session.name}` : undefined}>
+      <Card
+        title="Fee bills"
+        subtitle={session ? `Session ${session.name} · ${periodLabelText}` : undefined}
+        action={
+          <Button size="sm" variant="outline" onClick={printBills} isLoading={loadingDemand} disabled={!period || !session} title="Opens a preview of the bills (3 to an A4 page); print from the preview once they look right">
+            Preview &amp; print demand bills · {classId ? classLabel(classSections?.find((cs) => String(cs.id) === classId)) : "all classes"}
+          </Button>
+        }
+      >
         <div className={styles.filters}>
           <Select
             label="Class"

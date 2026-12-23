@@ -6,6 +6,7 @@ import type { StudentHistory } from "../../../../../store/api/students.api";
 import { useCancelPaymentMutation, useReverseAdjustmentMutation } from "../../../../../store/api/fees.api";
 import { useAppSelector } from "../../../../../store/store";
 import { MONTHS, fmtDate, humanize, inr } from "./historyFormat";
+import PreviousDuesCard from "./PreviousDuesCard";
 import styles from "./StudentHistory.module.css";
 
 type Fees = StudentHistory["fees"];
@@ -53,9 +54,12 @@ const FeeHistoryTab = ({ history }: { history: StudentHistory }) => {
 
   if (isEmpty) {
     return (
-      <Card>
-        <EmptyState title="No fee records yet" description="Charges and payments will appear here once fees are billed." />
-      </Card>
+      <div className={styles.tab}>
+        <PreviousDuesCard studentId={history.studentId} />
+        <Card>
+          <EmptyState title="No fee records yet" description="Charges and payments will appear here once fees are billed." />
+        </Card>
+      </div>
     );
   }
 
@@ -135,6 +139,8 @@ const FeeHistoryTab = ({ history }: { history: StudentHistory }) => {
           </div>
         )}
       </div>
+
+      <PreviousDuesCard studentId={history.studentId} />
 
       <Card title="Fee charges" subtitle="Every fee billed to this student, newest first">
         <Table columns={chargeColumns} data={fees.charges} keyField="id" emptyMessage="No charges raised." />

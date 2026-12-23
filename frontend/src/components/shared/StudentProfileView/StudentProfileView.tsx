@@ -76,6 +76,7 @@ const StudentProfileView = ({ student }: StudentProfileViewProps) => (
       <Field label="Blood group" value={student.bloodGroup} />
       <Field label="Category" value={nice(student.category)} />
       <Field label="Nationality" value={student.nationality} />
+      <Field label="House" value={student.house?.name} />
     </InfoCard>
 
     <section className={styles.card}>

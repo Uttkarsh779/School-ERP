@@ -26,12 +26,24 @@ const PRE_PRIMARY: Array<[RegExp, number]> = [
 ];
 const ROMAN: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 };
 
+// Nursery, written "Nursery" or "NUR"; "NUR I" / "NUR II" (or "Nursery 1" / "2") are separate
+// levels, in that order.
+const NURSERY = /\b(?:nur|nursery)\b/i;
+const NURSERY_LEVEL: Record<string, number> = { I: 1, II: 2, III: 3, "1": 1, "2": 2, "3": 3 };
+
 // Sort rank of a class name; null when it can't be placed (custom names).
 export const classRank = (name: string): number | null => {
+  if (NURSERY.test(name) && !/pre[\s-]*nursery/i.test(name)) {
+    const level = name.replace(NURSERY, "").match(/\b(III|II|I|[1-3])\b/i);
+    return 2 + (level ? NURSERY_LEVEL[level[1].toUpperCase()] / 10 : 0);
+  }
   const digits = name.match(/\d+/);
   if (digits && !/kg/i.test(name)) return 100 + Number(digits[0]);
   const roman = name.toUpperCase().match(/\b(XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)\b/);
   if (roman && /class|grade|std|standard/i.test(name)) return 100 + ROMAN[roman[1]];
+  // A bare Roman numeral is a class: "I", "IV", "VIII" (how many schools write them).
+  const bare = name.trim().toUpperCase().match(/^(XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)$/);
+  if (bare) return 100 + ROMAN[bare[1]];
   for (const [re, rank] of PRE_PRIMARY) if (re.test(name)) return rank;
   if (digits) return 100 + Number(digits[0]);
   return null;
@@ -214,7 +226,7 @@ export const copySessionSetup = async (input: CopySetupInput) => {
     const rule = await prisma.lateFeeRule.findFirst({ where: { sessionId: from.id }, orderBy: { id: "desc" } });
     if (rule) {
       await prisma.lateFeeRule.create({
-        data: { sessionId: to.id, gracePeriodDays: rule.gracePeriodDays, feeType: rule.feeType, amount: rule.amount, slabsJson: rule.slabsJson },
+        data: { sessionId: to.id, gracePeriodDays: rule.gracePeriodDays, fineAfterDay: rule.fineAfterDay, feeType: rule.feeType, amount: rule.amount, slabsJson: rule.slabsJson, isActive: rule.isActive },
       });
       counts.lateFeeRule = true;
     }

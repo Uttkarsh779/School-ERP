@@ -1,19 +1,29 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { Badge, Button, Card, EmptyState, FormGrid, FormSection, Input, Modal, Spinner, Table } from "../../../../components/ui";
+import { Badge, Button, Card, EmptyState, FormGrid, FormSection, Input, Modal, Select, Spinner, Table } from "../../../../components/ui";
 import type { TableColumn } from "../../../../components/ui";
 import {
   useCreateTransportRouteMutation,
   useGetTransportRoutesQuery,
+  useGetVehiclesQuery,
+  useGetVillagesQuery,
+  useSetRouteVillagesMutation,
   useUpdateTransportRouteMutation,
 } from "../../../../store/api/transport.api";
+import { useCan } from "../../../../store/permissions";
 import styles from "./AdminTransportPage.module.css";
 
 interface RouteFormInputs {
   routeName: string;
+  vehicleId: string;
+  tripNo: string;
+  startTime: string;
   stops: string;
+  isActive: string;
 }
+
+const blank: RouteFormInputs = { routeName: "", vehicleId: "", tripNo: "", startTime: "", stops: "", isActive: "true" };
 
 const getErrorMessage = (err: unknown, fallback: string) => {
   if (err && typeof err === "object" && "data" in err) {
@@ -23,127 +33,224 @@ const getErrorMessage = (err: unknown, fallback: string) => {
   return fallback;
 };
 
-// Routes table + create/edit modal. A route's vehicle count and student count
-// come straight off the GET /transport/routes payload (vehicles[] + _count).
-const RoutesSection = () => {
-  const { data: routes, isLoading, isError } = useGetTransportRoutesQuery();
-  const [createTransportRoute, { isLoading: isCreating }] = useCreateTransportRouteMutation();
-  const [updateTransportRoute, { isLoading: isUpdating }] = useUpdateTransportRouteMutation();
+const vehicleLabel = (v?: IVehicle | null) => (v ? `${v.vehicleType ? `${v.vehicleType} · ` : ""}${v.vehicleNo}` : "");
 
+// Each route is one morning trip of a vehicle (R1 = the Magic's Trip 1…). Villages are put on a
+// trip in pick-up order; every student from those villages is counted on that trip, unless the
+// student has a different route of their own.
+const RoutesSection = () => {
+  const can = useCan();
+  const canEdit = can("transport.edit");
+  const { data: routes, isLoading, isError } = useGetTransportRoutesQuery();
+  const { data: vehicles } = useGetVehiclesQuery();
+  const { data: villages } = useGetVillagesQuery();
+  const [createRoute, { isLoading: isCreating }] = useCreateTransportRouteMutation();
+  const [updateRoute, { isLoading: isUpdating }] = useUpdateTransportRouteMutation();
+  const [setRouteVillages, { isLoading: savingVillages }] = useSetRouteVillagesMutation();
+
+  const [vehicleFilter, setVehicleFilter] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRoute, setEditingRoute] = useState<ITransportRoute | null>(null);
+  const [villageRoute, setVillageRoute] = useState<ITransportRoute | null>(null);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [search, setSearch] = useState("");
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<RouteFormInputs>({ defaultValues: { routeName: "", stops: "" } });
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<RouteFormInputs>({ defaultValues: blank });
 
-  const openCreateModal = () => {
+  const vehicleOptions = (vehicles ?? []).map((v) => ({ label: vehicleLabel(v), value: String(v.id) }));
+  const routeName = (id?: number | null) => routes?.find((r) => r.id === id)?.routeName;
+
+  const shown = useMemo(
+    () =>
+      (routes ?? [])
+        .filter((r) => !vehicleFilter || (vehicleFilter === "-" ? !r.vehicleId : String(r.vehicleId) === vehicleFilter))
+        .slice()
+        .sort((a, b) => a.routeName.localeCompare(b.routeName, undefined, { numeric: true })),
+    [routes, vehicleFilter]
+  );
+
+  const openCreate = () => {
     setEditingRoute(null);
-    reset({ routeName: "", stops: "" });
+    reset(blank);
     setIsModalOpen(true);
   };
 
-  const openEditModal = (route: ITransportRoute) => {
-    setEditingRoute(route);
-    reset({ routeName: route.routeName, stops: route.stops ?? "" });
+  const openEdit = (r: ITransportRoute) => {
+    setEditingRoute(r);
+    reset({
+      routeName: r.routeName,
+      vehicleId: r.vehicleId ? String(r.vehicleId) : "",
+      tripNo: r.tripNo ? String(r.tripNo) : "",
+      startTime: r.startTime ?? "",
+      stops: r.stops ?? "",
+      isActive: r.isActive === false ? "false" : "true",
+    });
     setIsModalOpen(true);
   };
 
   const closeModal = () => {
     setIsModalOpen(false);
     setEditingRoute(null);
-    reset();
+    reset(blank);
   };
 
   const onSubmit = async (values: RouteFormInputs) => {
+    const body = {
+      routeName: values.routeName.trim(),
+      vehicleId: values.vehicleId ? Number(values.vehicleId) : null,
+      tripNo: values.tripNo ? Number(values.tripNo) : null,
+      startTime: values.startTime || null,
+      stops: values.stops.trim() || null,
+      isActive: values.isActive === "true",
+    };
     try {
       if (editingRoute) {
-        await updateTransportRoute({
-          id: editingRoute.id,
-          routeName: values.routeName,
-          stops: values.stops || null,
-        }).unwrap();
-        toast.success("Route updated");
+        await updateRoute({ id: editingRoute.id, ...body }).unwrap();
+        toast.success("Trip updated");
       } else {
-        await createTransportRoute({ routeName: values.routeName, stops: values.stops || undefined }).unwrap();
-        toast.success("Route created");
+        await createRoute(body).unwrap();
+        toast.success("Trip added");
       }
       closeModal();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to save transport route"));
+      toast.error(getErrorMessage(err, "Couldn't save the trip"));
     }
   };
 
+  const openVillages = (r: ITransportRoute) => {
+    setVillageRoute(r);
+    setPicked((r.villages ?? []).map((v) => v.id));
+    setSearch("");
+  };
+
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= picked.length) return;
+    const next = picked.slice();
+    [next[i], next[j]] = [next[j], next[i]];
+    setPicked(next);
+  };
+
+  const saveVillages = async () => {
+    if (!villageRoute) return;
+    try {
+      await setRouteVillages({ id: villageRoute.id, villageIds: picked }).unwrap();
+      toast.success(`Villages saved for ${villageRoute.routeName}`);
+      setVillageRoute(null);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't save the villages"));
+    }
+  };
+
+  const villageById = new Map((villages ?? []).map((v) => [v.id, v]));
+  const available = (villages ?? [])
+    .filter((v) => !picked.includes(v.id))
+    .filter((v) => !search.trim() || v.name.toLowerCase().includes(search.trim().toLowerCase()));
+
   const columns: TableColumn<ITransportRoute>[] = [
-    { key: "routeName", label: "Route Name" },
-    { key: "stops", label: "Stops", render: (route) => route.stops || "—" },
-    { key: "vehicles", label: "Vehicles", render: (route) => route.vehicles?.length ?? 0 },
+    { key: "routeName", label: "Route", sortValue: (r) => r.routeName, render: (r) => <strong>{r.routeName}</strong> },
+    { key: "vehicle", label: "Vehicle", sortValue: (r) => vehicleLabel(r.vehicle), render: (r) => (r.vehicle ? vehicleLabel(r.vehicle) : <Badge tone="warning">No vehicle</Badge>) },
+    { key: "trip", label: "Trip", sortValue: (r) => r.tripNo, render: (r) => (r.tripNo ? `Trip ${r.tripNo}` : "—") },
+    { key: "time", label: "Starts", sortValue: (r) => r.startTime, render: (r) => r.startTime ?? "—" },
+    {
+      key: "villages",
+      label: "Villages (pick-up order)",
+      render: (r) =>
+        r.villages && r.villages.length ? (
+          <span style={{ fontSize: "0.85rem" }}>{r.villages.map((v) => v.name).join(" → ")}</span>
+        ) : (
+          <Badge tone="neutral">None yet</Badge>
+        ),
+    },
     {
       key: "students",
       label: "Students",
-      render: (route) => <Badge tone="info">{route._count?.students ?? 0}</Badge>,
+      sortValue: (r) => (r.villages ?? []).reduce((t, v) => t + (v._count?.assignments ?? 0), 0),
+      render: (r) => {
+        const viaVillages = (r.villages ?? []).reduce((t, v) => t + (v._count?.assignments ?? 0), 0);
+        return (
+          <span title={`${viaVillages} students live in this trip's villages; ${r._count?.students ?? 0} students have this route on their record`}>
+            <Badge tone="info">{viaVillages}</Badge>
+          </span>
+        );
+      },
     },
-    {
-      key: "actions",
-      label: "Actions",
-      render: (route) => (
-        <Button type="button" size="sm" variant="outline" onClick={() => openEditModal(route)}>
-          Edit
-        </Button>
-      ),
-    },
+    { key: "status", label: "Status", render: (r) => (r.isActive === false ? <Badge tone="neutral">Not running</Badge> : <Badge tone="success">Running</Badge>) },
+    ...(canEdit
+      ? [
+          {
+            key: "actions",
+            label: "",
+            render: (r: ITransportRoute) => (
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <Button type="button" size="sm" variant="outline" onClick={() => openEdit(r)}>
+                  Edit
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => openVillages(r)}>
+                  Villages
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
     <Card
-      title="Routes"
-      subtitle="Manage the school's transport routes"
-      action={
-        <Button type="button" onClick={openCreateModal}>
-          + New Route
-        </Button>
-      }
+      title="Trips & Routes"
+      subtitle="Each route is one morning trip of a vehicle. Put the villages it picks up on it, in order."
+      action={canEdit ? <Button type="button" onClick={openCreate}>+ Add trip</Button> : undefined}
     >
       {isLoading ? (
         <Spinner />
       ) : isError ? (
-        <EmptyState title="Couldn't load routes" description="Please try refreshing the page." />
+        <EmptyState title="Couldn't load trips" description="Please try refreshing the page." />
       ) : !routes || routes.length === 0 ? (
-        <EmptyState
-          title="No transport routes yet"
-          description="Create your first route to start assigning vehicles and students."
-          action={
-            <Button type="button" onClick={openCreateModal}>
-              + New Route
-            </Button>
-          }
-        />
+        <EmptyState title="No trips yet" description="Add a trip for each vehicle run, then put its villages on it." action={canEdit ? <Button type="button" onClick={openCreate}>+ Add trip</Button> : undefined} />
       ) : (
-        <Table columns={columns} data={routes} keyField="id" />
+        <>
+          <div className={styles.filterRow}>
+            <Select
+              label="Vehicle"
+              value={vehicleFilter}
+              onChange={(e) => setVehicleFilter(e.target.value)}
+              options={[{ label: "All vehicles", value: "" }, ...vehicleOptions, { label: "No vehicle yet", value: "-" }]}
+            />
+          </div>
+          <Table columns={columns} data={shown} keyField="id" />
+        </>
       )}
 
       {isModalOpen && (
-        <Modal title={editingRoute ? "Edit Route" : "New Route"} onClose={closeModal}>
+        <Modal title={editingRoute ? `Edit ${editingRoute.routeName}` : "Add trip"} onClose={closeModal}>
           <form onSubmit={handleSubmit(onSubmit)}>
-            <FormSection title="Route Details">
+            <FormSection title="Trip">
               <FormGrid>
                 <Input
-                  label="Route Name"
-                  placeholder="e.g. Route 3 - North City"
+                  label="Route name"
+                  placeholder="e.g. R1"
                   required
                   error={errors.routeName?.message}
                   {...register("routeName", { required: "Route name is required" })}
                 />
-                <Input
-                  label="Stops"
-                  placeholder="Comma or line separated, e.g. Gate A, Market Rd, Civil Lines"
-                  hint="Free-form list of stops along this route"
-                  style={{ gridColumn: "1 / -1" }}
-                  {...register("stops")}
+                <Select label="Vehicle" placeholder="No vehicle yet" options={vehicleOptions} {...register("vehicleId")} />
+                <Select
+                  label="Trip number"
+                  placeholder="—"
+                  options={[1, 2, 3, 4, 5].map((n) => ({ label: `Trip ${n}`, value: String(n) }))}
+                  {...register("tripNo")}
                 />
+                <Input label="Start time" type="time" hint="When the vehicle leaves for this trip" {...register("startTime")} />
+                <Select
+                  label="Status"
+                  options={[
+                    { label: "Running", value: "true" },
+                    { label: "Not running", value: "false" },
+                  ]}
+                  {...register("isActive")}
+                />
+                <Input label="Notes" placeholder="e.g. waits at the temple turn" style={{ gridColumn: "1 / -1" }} {...register("stops")} />
               </FormGrid>
             </FormSection>
             <div className={styles.formActions}>
@@ -151,10 +258,67 @@ const RoutesSection = () => {
                 Cancel
               </Button>
               <Button type="submit" variant="primary" isLoading={editingRoute ? isUpdating : isCreating}>
-                {editingRoute ? "Save Changes" : "Create Route"}
+                {editingRoute ? "Save changes" : "Add trip"}
               </Button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {villageRoute && (
+        <Modal title={`Villages on ${villageRoute.routeName}${villageRoute.vehicle ? ` · ${vehicleLabel(villageRoute.vehicle)}` : ""}`} onClose={() => setVillageRoute(null)} size="lg">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
+            <div>
+              <h4 style={{ margin: "0 0 0.5rem" }}>On this trip, in pick-up order ({picked.length})</h4>
+              {picked.length === 0 ? (
+                <p style={{ color: "var(--erp-text-muted)", fontSize: "0.9rem" }}>Add villages from the list.</p>
+              ) : (
+                <ol style={{ margin: 0, paddingLeft: "1.25rem", display: "flex", flexDirection: "column", gap: 4 }}>
+                  {picked.map((id, i) => (
+                    <li key={id}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between" }}>
+                        <span>{villageById.get(id)?.name ?? `#${id}`}</span>
+                        <span style={{ display: "flex", gap: 2 }}>
+                          <Button size="sm" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">↑</Button>
+                          <Button size="sm" variant="ghost" onClick={() => move(i, 1)} disabled={i === picked.length - 1} aria-label="Move down">↓</Button>
+                          <Button size="sm" variant="ghost" onClick={() => setPicked(picked.filter((x) => x !== id))}>Remove</Button>
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+            <div>
+              <Input label="Find a village" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Type a name" />
+              <div style={{ maxHeight: 320, overflowY: "auto", marginTop: 8, border: "1px solid var(--erp-border)", borderRadius: 8 }}>
+                {available.map((v) => {
+                  const other = v.routeId && v.routeId !== villageRoute.id ? routeName(v.routeId) : null;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => setPicked([...picked, v.id])}
+                      style={{ display: "flex", width: "100%", justifyContent: "space-between", gap: 8, padding: "0.45rem 0.7rem", border: "none", borderBottom: "1px solid var(--erp-border)", background: "transparent", cursor: "pointer", textAlign: "left" }}
+                    >
+                      <span>+ {v.name}</span>
+                      {other && <span style={{ fontSize: "0.8rem", color: "var(--erp-warning-700, #b45309)" }}>now on {other}</span>}
+                    </button>
+                  );
+                })}
+                {available.length === 0 && <p style={{ padding: "0.6rem", margin: 0, color: "var(--erp-text-muted)" }}>No villages match.</p>}
+              </div>
+              <p style={{ fontSize: "0.8rem", color: "var(--erp-text-muted)" }}>A village is picked up by one trip. Adding one marked "now on…" moves it to this trip.</p>
+            </div>
+          </div>
+          <div className={styles.formActions}>
+            <Button type="button" variant="ghost" onClick={() => setVillageRoute(null)}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={saveVillages} isLoading={savingVillages}>
+              Save villages
+            </Button>
+          </div>
         </Modal>
       )}
     </Card>

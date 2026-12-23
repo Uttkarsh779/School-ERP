@@ -40,7 +40,7 @@ const EndTransportModal = ({
   const nextMonth = valid ? new Date(lastDay.getFullYear(), lastDay.getMonth() + 1, 1) : null;
 
   const submit = async () => {
-    if (!valid) return toast.error("Choose the last day on the bus");
+    if (!valid) return toast.error("Choose the last day on the vehicle");
     try {
       const r = await endTransport({ studentId, lastDay: iso(lastDay), policy: isMonthEnd ? "FULL_MONTH" : policy, reason: reason.trim() || undefined }).unwrap();
       toast.success(
@@ -65,7 +65,7 @@ const EndTransportModal = ({
         </p>
 
         <div className={styles.group}>
-          <span className={styles.groupLabel}>Last day on the bus</span>
+          <span className={styles.groupLabel}>Last day on the vehicle</span>
           <div className={styles.options}>
             {(
               [
@@ -116,7 +116,7 @@ const EndTransportModal = ({
             <ul>
               <li>No transport fee from {monthName(nextMonth)} onwards.</li>
               <li>Transport bills already issued for later months are removed if unpaid.</li>
-              <li>The bus route is cleared. You can assign transport again any time.</li>
+              <li>The vehicle route is cleared. You can assign transport again any time.</li>
             </ul>
           </div>
         )}

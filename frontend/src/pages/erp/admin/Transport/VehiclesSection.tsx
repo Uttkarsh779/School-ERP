@@ -1,25 +1,32 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { Badge, Button, Card, EmptyState, FormGrid, FormSection, Input, Modal, Select, Spinner, Table } from "../../../../components/ui";
-import type { SelectOption, TableColumn } from "../../../../components/ui";
-import {
-  useCreateVehicleMutation,
-  useGetTransportRoutesQuery,
-  useGetVehiclesQuery,
-  useUpdateVehicleMutation,
-} from "../../../../store/api/transport.api";
+import type { TableColumn } from "../../../../components/ui";
+import { useCreateVehicleMutation, useGetVehiclesQuery, useUpdateVehicleMutation } from "../../../../store/api/transport.api";
+import { useCan } from "../../../../store/permissions";
 import styles from "./AdminTransportPage.module.css";
+
+// Common vehicle types; "Other" lets the office type any other kind.
+const VEHICLE_TYPES = ["Magic", "Cruiser", "Bus", "Mini Bus", "Van", "Auto", "E-Rickshaw"];
 
 interface VehicleFormInputs {
   vehicleNo: string;
+  vehicleType: string;
+  otherType: string;
+  model: string;
+  capacity: string;
   driverName: string;
   driverContact: string;
   ownerName: string;
   ownerContact: string;
-  capacity: string;
-  routeId: string;
+  notes: string;
+  isActive: string;
 }
+
+const blank: VehicleFormInputs = {
+  vehicleNo: "", vehicleType: "", otherType: "", model: "", capacity: "", driverName: "", driverContact: "", ownerName: "", ownerContact: "", notes: "", isActive: "true",
+};
 
 const getErrorMessage = (err: unknown, fallback: string) => {
   if (err && typeof err === "object" && "data" in err) {
@@ -29,59 +36,47 @@ const getErrorMessage = (err: unknown, fallback: string) => {
   return fallback;
 };
 
-// Vehicles table (buses/vans) + create/edit modal, with driver name/contact and owner name/contact
+const tripLabel = (t: { routeName: string; tripNo: number | null; startTime: string | null }) =>
+  `${t.tripNo ? `Trip ${t.tripNo} · ` : ""}${t.routeName}${t.startTime ? ` (${t.startTime})` : ""}`;
+
+// Vehicles (Magic, Cruiser, Bus…) with seats, driver and owner. Trips are set in "Trips & Routes".
 const VehiclesSection = () => {
+  const can = useCan();
+  const canEdit = can("transport.edit");
   const { data: vehicles, isLoading, isError } = useGetVehiclesQuery();
-  const { data: routes } = useGetTransportRoutesQuery();
   const [createVehicle, { isLoading: isCreating }] = useCreateVehicleMutation();
   const [updateVehicle, { isLoading: isUpdating }] = useUpdateVehicleMutation();
-
+  const [typeFilter, setTypeFilter] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<IVehicle | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<VehicleFormInputs>({
-    defaultValues: {
-      vehicleNo: "",
-      driverName: "",
-      driverContact: "",
-      ownerName: "",
-      ownerContact: "",
-      capacity: "",
-      routeId: "",
-    },
-  });
+  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<VehicleFormInputs>({ defaultValues: blank });
+  const chosenType = watch("vehicleType");
 
-  const routeOptions: SelectOption[] = (routes ?? []).map((route) => ({ label: route.routeName, value: route.id }));
+  const typesInUse = useMemo(() => [...new Set((vehicles ?? []).map((v) => v.vehicleType).filter(Boolean) as string[])].sort(), [vehicles]);
+  const shown = useMemo(() => (vehicles ?? []).filter((v) => !typeFilter || (typeFilter === "-" ? !v.vehicleType : v.vehicleType === typeFilter)), [vehicles, typeFilter]);
 
   const openCreateModal = () => {
     setEditingVehicle(null);
-    reset({
-      vehicleNo: "",
-      driverName: "",
-      driverContact: "",
-      ownerName: "",
-      ownerContact: "",
-      capacity: "",
-      routeId: "",
-    });
+    reset(blank);
     setIsModalOpen(true);
   };
 
-  const openEditModal = (vehicle: IVehicle) => {
-    setEditingVehicle(vehicle);
+  const openEditModal = (v: IVehicle) => {
+    setEditingVehicle(v);
+    const known = !v.vehicleType || VEHICLE_TYPES.includes(v.vehicleType);
     reset({
-      vehicleNo: vehicle.vehicleNo,
-      driverName: vehicle.driverName ?? "",
-      driverContact: vehicle.driverContact ?? "",
-      ownerName: vehicle.ownerName ?? "",
-      ownerContact: vehicle.ownerContact ?? "",
-      capacity: vehicle.capacity != null ? String(vehicle.capacity) : "",
-      routeId: vehicle.routeId != null ? String(vehicle.routeId) : "",
+      vehicleNo: v.vehicleNo,
+      vehicleType: known ? v.vehicleType ?? "" : "Other",
+      otherType: known ? "" : v.vehicleType ?? "",
+      model: v.model ?? "",
+      capacity: v.capacity != null ? String(v.capacity) : "",
+      driverName: v.driverName ?? "",
+      driverContact: v.driverContact ?? "",
+      ownerName: v.ownerName ?? "",
+      ownerContact: v.ownerContact ?? "",
+      notes: v.notes ?? "",
+      isActive: v.isActive === false ? "false" : "true",
     });
     setIsModalOpen(true);
   };
@@ -89,93 +84,107 @@ const VehiclesSection = () => {
   const closeModal = () => {
     setIsModalOpen(false);
     setEditingVehicle(null);
-    reset();
+    reset(blank);
   };
 
   const onSubmit = async (values: VehicleFormInputs) => {
+    const vehicleType = values.vehicleType === "Other" ? values.otherType.trim() : values.vehicleType;
+    if (values.vehicleType === "Other" && !vehicleType) return void toast.error("Type the kind of vehicle");
+    const body = {
+      vehicleNo: values.vehicleNo.trim(),
+      vehicleType: vehicleType || null,
+      model: values.model.trim() || null,
+      capacity: values.capacity ? Number(values.capacity) : null,
+      driverName: values.driverName.trim() || null,
+      driverContact: values.driverContact.trim() || null,
+      ownerName: values.ownerName.trim() || null,
+      ownerContact: values.ownerContact.trim() || null,
+      notes: values.notes.trim() || null,
+      isActive: values.isActive === "true",
+    };
     try {
       if (editingVehicle) {
-        await updateVehicle({
-          id: editingVehicle.id,
-          vehicleNo: values.vehicleNo,
-          driverName: values.driverName || null,
-          driverContact: values.driverContact || null,
-          ownerName: values.ownerName || null,
-          ownerContact: values.ownerContact || null,
-          capacity: values.capacity ? Number(values.capacity) : null,
-          routeId: values.routeId ? Number(values.routeId) : null,
-        }).unwrap();
+        await updateVehicle({ id: editingVehicle.id, ...body }).unwrap();
         toast.success("Vehicle updated");
       } else {
-        await createVehicle({
-          vehicleNo: values.vehicleNo,
-          driverName: values.driverName || undefined,
-          driverContact: values.driverContact || undefined,
-          ownerName: values.ownerName || undefined,
-          ownerContact: values.ownerContact || undefined,
-          capacity: values.capacity ? Number(values.capacity) : undefined,
-          routeId: values.routeId ? Number(values.routeId) : undefined,
-        }).unwrap();
-        toast.success("Vehicle created");
+        await createVehicle(body).unwrap();
+        toast.success("Vehicle added");
       }
       closeModal();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to save vehicle"));
+      toast.error(getErrorMessage(err, "Couldn't save the vehicle"));
     }
   };
 
   const columns: TableColumn<IVehicle>[] = [
-    { key: "vehicleNo", label: "Vehicle No" },
+    {
+      key: "vehicleNo",
+      label: "Vehicle",
+      sortValue: (v) => v.vehicleNo,
+      render: (v) => (
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <strong>{v.vehicleNo}</strong>
+          {v.model && <span style={{ fontSize: "0.8rem", color: "var(--erp-text-muted)" }}>{v.model}</span>}
+        </div>
+      ),
+    },
+    { key: "type", label: "Type", sortValue: (v) => v.vehicleType, render: (v) => (v.vehicleType ? <Badge tone="info">{v.vehicleType}</Badge> : "—") },
+    { key: "capacity", label: "Seats", sortValue: (v) => v.capacity, render: (v) => v.capacity ?? "—" },
+    {
+      key: "trips",
+      label: "Trips",
+      render: (v) =>
+        v.trips && v.trips.length ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            {v.trips.map((t) => (
+              <span key={t.id} style={{ fontSize: "0.85rem" }}>{tripLabel(t)}</span>
+            ))}
+          </div>
+        ) : (
+          <Badge tone="neutral">No trips yet</Badge>
+        ),
+    },
     {
       key: "driver",
-      label: "Driver Details",
-      render: (vehicle) => (
+      label: "Driver",
+      render: (v) => (
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <strong>{vehicle.driverName || "—"}</strong>
-          {vehicle.driverContact && (
-            <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>{vehicle.driverContact}</span>
-          )}
+          <strong>{v.driverName || "—"}</strong>
+          {v.driverContact && <span style={{ fontSize: "0.8rem", color: "var(--erp-text-muted)" }}>{v.driverContact}</span>}
         </div>
       ),
     },
     {
       key: "owner",
-      label: "Owner Details",
-      render: (vehicle) => (
+      label: "Owner",
+      render: (v) => (
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <strong>{vehicle.ownerName || "—"}</strong>
-          {vehicle.ownerContact && (
-            <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>{vehicle.ownerContact}</span>
-          )}
+          <strong>{v.ownerName || "—"}</strong>
+          {v.ownerContact && <span style={{ fontSize: "0.8rem", color: "var(--erp-text-muted)" }}>{v.ownerContact}</span>}
         </div>
       ),
     },
-    { key: "capacity", label: "Capacity", render: (vehicle) => vehicle.capacity ?? "—" },
-    {
-      key: "route",
-      label: "Route",
-      render: (vehicle) => (vehicle.route ? vehicle.route.routeName : <Badge tone="neutral">Unassigned</Badge>),
-    },
-    {
-      key: "actions",
-      label: "Actions",
-      render: (vehicle) => (
-        <Button type="button" size="sm" variant="outline" onClick={() => openEditModal(vehicle)}>
-          Edit
-        </Button>
-      ),
-    },
+    { key: "status", label: "Status", render: (v) => (v.isActive === false ? <Badge tone="neutral">Not in use</Badge> : <Badge tone="success">In use</Badge>) },
+    ...(canEdit
+      ? [
+          {
+            key: "actions",
+            label: "",
+            render: (v: IVehicle) => (
+              <Button type="button" size="sm" variant="outline" onClick={() => openEditModal(v)}>
+                Edit
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
     <Card
       title="Vehicles"
-      subtitle="Manage buses/vans, drivers, vehicle owners, and route assignments"
-      action={
-        <Button type="button" onClick={openCreateModal}>
-          + New Vehicle
-        </Button>
-      }
+      subtitle="Each vehicle with its type, seats, driver and owner. Its trips and villages are set in Trips & Routes."
+      action={canEdit ? <Button type="button" onClick={openCreateModal}>+ Add vehicle</Button> : undefined}
     >
       {isLoading ? (
         <Spinner />
@@ -184,35 +193,61 @@ const VehiclesSection = () => {
       ) : !vehicles || vehicles.length === 0 ? (
         <EmptyState
           title="No vehicles yet"
-          description="Add your first vehicle to start assigning it to a route."
-          action={
-            <Button type="button" onClick={openCreateModal}>
-              + New Vehicle
-            </Button>
-          }
+          description="Add each vehicle (Magic, Cruiser, Bus…), then give it trips in Trips & Routes."
+          action={canEdit ? <Button type="button" onClick={openCreateModal}>+ Add vehicle</Button> : undefined}
         />
       ) : (
-        <Table columns={columns} data={vehicles} keyField="id" />
+        <>
+          <div className={styles.filterRow}>
+            <Select
+              label="Vehicle type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              options={[{ label: "All types", value: "" }, ...typesInUse.map((t) => ({ label: t, value: t })), { label: "No type set", value: "-" }]}
+            />
+          </div>
+          <Table columns={columns} data={shown} keyField="id" />
+        </>
       )}
 
       {isModalOpen && (
-        <Modal title={editingVehicle ? "Edit Vehicle" : "New Vehicle"} onClose={closeModal}>
+        <Modal title={editingVehicle ? "Edit vehicle" : "Add vehicle"} onClose={closeModal}>
           <form onSubmit={handleSubmit(onSubmit)}>
-            <FormSection title="Vehicle Details">
+            <FormSection title="Vehicle">
               <FormGrid>
                 <Input
-                  label="Vehicle No"
-                  placeholder="e.g. DL-1PC-4521"
+                  label="Vehicle number"
+                  placeholder="e.g. BR 45 A 1234"
                   required
                   error={errors.vehicleNo?.message}
-                  {...register("vehicleNo", { required: "Vehicle No is required" })}
+                  {...register("vehicleNo", { required: "Vehicle number is required" })}
                 />
-                <Input label="Driver Name" placeholder="e.g. Ramesh Kumar" {...register("driverName")} />
-                <Input label="Driver Contact" placeholder="e.g. 98765 43210" {...register("driverContact")} />
-                <Input label="Owner Name" placeholder="e.g. Acme Transport Services" {...register("ownerName")} />
-                <Input label="Owner Contact Number" placeholder="e.g. 98123 45678" {...register("ownerContact")} />
-                <Input label="Capacity" type="number" placeholder="e.g. 40" {...register("capacity")} />
-                <Select label="Route" placeholder="Unassigned" options={routeOptions} {...register("routeId")} />
+                <Select
+                  label="Type"
+                  placeholder="Choose type"
+                  options={[...VEHICLE_TYPES.map((t) => ({ label: t, value: t })), { label: "Other…", value: "Other" }]}
+                  {...register("vehicleType")}
+                />
+                {chosenType === "Other" && <Input label="Other type" placeholder="e.g. Tempo" {...register("otherType")} />}
+                <Input label="Model / name" placeholder="e.g. Tata Magic Express" {...register("model")} />
+                <Input label="Seats" type="number" placeholder="e.g. 12" hint="Used to warn when a trip has more students than seats" {...register("capacity")} />
+                <Select
+                  label="Status"
+                  options={[
+                    { label: "In use", value: "true" },
+                    { label: "Not in use", value: "false" },
+                  ]}
+                  {...register("isActive")}
+                />
+              </FormGrid>
+            </FormSection>
+            <FormSection title="Driver and owner">
+              <FormGrid>
+                <Input label="Driver name" placeholder="e.g. Ramesh Kumar" {...register("driverName")} />
+                <Input label="Driver mobile" placeholder="e.g. 98765 43210" {...register("driverContact")} />
+                <Input label="Owner name" {...register("ownerName")} />
+                <Input label="Owner mobile" {...register("ownerContact")} />
+                <Input label="Notes" placeholder="Anything else about this vehicle" style={{ gridColumn: "1 / -1" }} {...register("notes")} />
               </FormGrid>
             </FormSection>
             <div className={styles.formActions}>
@@ -220,7 +255,7 @@ const VehiclesSection = () => {
                 Cancel
               </Button>
               <Button type="submit" variant="primary" isLoading={editingVehicle ? isUpdating : isCreating}>
-                {editingVehicle ? "Save Changes" : "Create Vehicle"}
+                {editingVehicle ? "Save changes" : "Add vehicle"}
               </Button>
             </div>
           </form>

@@ -12,10 +12,11 @@ const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 =
 const BillingSettingsCard = () => {
   const { data: settings, isLoading } = useGetBillingSettingsQuery();
   const [save, { isLoading: saving }] = useUpdateBillingSettingsMutation();
-  const [form, setForm] = useState({ autoGenerate: false, generateDay: "1", dueDay: "10" });
+  const [form, setForm] = useState({ autoGenerate: false, generateDay: "1", dueDay: "10", billingFrom: "" });
 
   useEffect(() => {
-    if (settings) setForm({ autoGenerate: settings.autoGenerate, generateDay: String(settings.generateDay), dueDay: String(settings.dueDay) });
+    if (settings)
+      setForm({ autoGenerate: settings.autoGenerate, generateDay: String(settings.generateDay), dueDay: String(settings.dueDay), billingFrom: settings.billingFrom ?? "" });
   }, [settings]);
 
   const submit = async () => {
@@ -25,7 +26,7 @@ const BillingSettingsCard = () => {
     if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 28) return toast.error("Fee due day must be between 1 and 28");
     if (form.autoGenerate && dueDay < generateDay) return toast.error("The fee due day can't be before the day bills are generated");
     try {
-      await save({ autoGenerate: form.autoGenerate, generateDay, dueDay }).unwrap();
+      await save({ autoGenerate: form.autoGenerate, generateDay, dueDay, billingFrom: form.billingFrom || null }).unwrap();
       toast.success(form.autoGenerate ? `Bills will be generated automatically on the ${ordinal(generateDay)} of every month` : "Billing settings saved");
     } catch (e) {
       toast.error(getErrorMessage(e, "Couldn't save the settings"));
@@ -68,6 +69,13 @@ const BillingSettingsCard = () => {
               onChange={(e) => setForm({ ...form, dueDay: e.target.value })}
               hint="1–28. Every fee on the bill, transport included"
             />
+            <Input
+              label="Bill fees in this system from"
+              type="month"
+              value={form.billingFrom}
+              onChange={(e) => setForm({ ...form, billingFrom: e.target.value })}
+              hint="Earlier months were in the old records. What was owed then is the student's Previous dues, so those months are never billed again"
+            />
           </div>
           {settings?.lastAutoRunSummary && (
             <div className={styles.notice}>
@@ -76,7 +84,7 @@ const BillingSettingsCard = () => {
             </div>
           )}
           <p className={styles.muted} style={{ margin: 0 }}>
-            Late fines come from the late-fee rule; they start after each bill's due date and grace days. Admins get a notification when bills are generated.
+            Late fines come from the late-fee rule; when it is on, they start after the date set there in each bill's month. Admins get a notification when bills are generated.
           </p>
           <div className={styles.formActions} style={{ marginTop: 0 }}>
             <Button onClick={submit} isLoading={saving}>

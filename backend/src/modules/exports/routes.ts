@@ -54,7 +54,10 @@ router.get("/staff", allow("exports.staff"), exportRoute("STAFF", async () => ({
 router.get(
   "/fee-dues",
   allow("exports.fees"),
-  exportRoute("FEE_DUES", async (req) => ({ filename: `Overdue_fees_${istDate()}`, sheets: await svc.duesSheet(optId(req.query.classSectionId)) }))
+  exportRoute("FEE_DUES", async (req) => {
+    const all = req.query.scope === "all";
+    return { filename: `${all ? "Fee_dues" : "Overdue_fees"}_${istDate()}`, sheets: await svc.duesSheet(optId(req.query.classSectionId), all) };
+  })
 );
 router.get(
   "/day-book",

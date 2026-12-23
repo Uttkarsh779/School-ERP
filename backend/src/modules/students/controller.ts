@@ -19,6 +19,8 @@ import {
 } from "./service";
 import { isSchoolWide } from "../../config/permissions";
 import { publicMessage } from "../../utils/publicError";
+import { prisma } from "../../config/prisma";
+import { logEdit, officeChangesFor } from "./profileEditService";
 
 // Pulls the optional profile fields (family/govt-ID/address details) out of a request
 // body, converting dates and validating the two enum fields. Shared by the single-create,
@@ -136,12 +138,23 @@ export const postStudent = async (req: CustomRequest, res: Response): Promise<vo
     return;
   }
 
+  let houseId: number | undefined;
+  if (req.body.houseId) {
+    const house = await prisma.house.findUnique({ where: { id: Number(req.body.houseId) } });
+    if (!house || !house.isActive) {
+      res.status(400).json({ success: false, message: "Choose a house from the list" });
+      return;
+    }
+    houseId = house.id;
+  }
+
   const student = await createStudent({
     name,
     rollNo,
     classSectionId: Number(classSectionId),
     admissionNo,
     ...profileFields,
+    ...(houseId ? { houseId } : {}),
   });
   res.status(201).json({ success: true, data: student });
 };
@@ -157,13 +170,33 @@ export const patchStudent = async (req: CustomRequest, res: Response): Promise<v
     return;
   }
 
-  const student = await updateStudent(Number(req.params.id), {
+  // House: a house id, or null / "" to take the student out of their house.
+  let houseId: number | null | undefined;
+  if (req.body.houseId !== undefined) {
+    if (req.body.houseId === null || req.body.houseId === "") houseId = null;
+    else {
+      const house = await prisma.house.findUnique({ where: { id: Number(req.body.houseId) } });
+      if (!house || !house.isActive) {
+        res.status(400).json({ success: false, message: "Choose a house from the list" });
+        return;
+      }
+      houseId = house.id;
+    }
+  }
+
+  const id = Number(req.params.id);
+  const values = {
     name,
     rollNo,
     classSectionId: classSectionId ? Number(classSectionId) : undefined,
     admissionNo,
     ...profileFields,
-  });
+    ...(houseId !== undefined ? { houseId } : {}),
+  };
+  const defined = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
+  const changes = await officeChangesFor(id, defined);
+  const student = await updateStudent(id, values);
+  await logEdit(prisma, { id: req.user!.id, role: req.user!.role }, id, "OFFICE", changes);
   res.status(200).json({ success: true, data: student });
 };
 

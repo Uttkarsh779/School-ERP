@@ -1,4 +1,5 @@
 import { prisma } from "../../config/prisma";
+import { httpError } from "../../utils/httpError";
 import type { FeeFrequency, LateFeeType } from "../../generated/prisma/enums";
 import { calculateTransportFeeForPeriod } from "../transport/transportVillageService";
 
@@ -438,22 +439,49 @@ export const listLateFeeRules = async (sessionId: number) => {
   });
 };
 
+// A new rule for the session (it becomes the one in effect). Refused while the late fine is
+// switched off: it has to be turned on first.
 export const createLateFeeRule = async (data: {
   sessionId: number;
-  gracePeriodDays?: number;
+  fineAfterDay: number;
   feeType: LateFeeType;
   amount: number;
   slabsJson?: string;
 }) => {
+  const latest = await prisma.lateFeeRule.findFirst({ where: { sessionId: data.sessionId }, orderBy: { createdAt: "desc" } });
+  if (latest && !latest.isActive) throw httpError(409, "The late fine is turned off. Turn it on first, then change the rule.");
+  const settings = await prisma.feeBillingSetting.findUnique({ where: { id: 1 }, select: { dueDay: true } });
+  const dueDay = settings?.dueDay ?? 10;
+  if (data.fineAfterDay < dueDay) {
+    throw httpError(400, `Fees are due on day ${dueDay} of the month, so the late fine can't start before that. Choose day ${dueDay} or later.`);
+  }
   return prisma.lateFeeRule.create({
     data: {
       sessionId: data.sessionId,
-      gracePeriodDays: data.gracePeriodDays ?? 10,
+      fineAfterDay: data.fineAfterDay,
+      gracePeriodDays: 0,
       feeType: data.feeType,
       amount: data.amount,
       slabsJson: data.slabsJson,
     },
   });
+};
+
+// Switches the late fine on or off for a session (the latest rule carries the switch).
+export const setLateFeeActive = async (sessionId: number, active: boolean) => {
+  const latest = await prisma.lateFeeRule.findFirst({ where: { sessionId }, orderBy: { createdAt: "desc" } });
+  if (!latest) {
+    if (active) throw httpError(400, "Set a late-fee rule first, then it is turned on");
+    return null;
+  }
+  if (active && latest.fineAfterDay) {
+    const settings = await prisma.feeBillingSetting.findUnique({ where: { id: 1 }, select: { dueDay: true } });
+    const dueDay = settings?.dueDay ?? 10;
+    if (latest.fineAfterDay < dueDay) {
+      throw httpError(400, `Fees are now due on day ${dueDay}, but this rule's fine starts after day ${latest.fineAfterDay}. Change the fee due day back to ${latest.fineAfterDay} or earlier first.`);
+    }
+  }
+  return prisma.lateFeeRule.update({ where: { id: latest.id }, data: { isActive: active } });
 };
 
 export const previewBulkUpdateFeeStructures = async (data: {

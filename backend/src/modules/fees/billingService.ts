@@ -5,6 +5,8 @@
 //
 // Rules (standard school-ERP billing):
 //  - A student is billed only from their admission month; inactive students are not billed.
+//  - Nothing is billed before the billing start month (Fees → Settings): earlier months were
+//    handled in the old software and what was owed then is carried in as "Previous dues".
 //  - Fee structure: the class section's own structure for the session, else one shared by the
 //    class's other sections, else the session-wide structure (classSectionId null).
 //  - A structure item is billed in its applicableMonths (empty = every month).
@@ -22,6 +24,13 @@ import { classSectionForSession } from "../sessions/enrollmentService";
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export const periodCodeFor = (month: number, year: number) => `${MONTH_NAMES[month - 1].substring(0, 3).toUpperCase()}_${year}`;
+
+// "YYYY-MM" keys compare correctly as strings.
+export const periodKey = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
+export const billingFromLabel = (key: string) => {
+  const [y, m] = key.split("-").map(Number);
+  return `${MONTH_NAMES[m - 1]} ${y}`;
+};
 
 export interface BillLine {
   feeHeadId: number;
@@ -41,6 +50,7 @@ export interface MonthBill {
   periodCode: string;
   eligible: boolean;
   notEnrolled?: boolean; // not on roll this month (before admission / after leaving)
+  oldRecords?: boolean; // before the month this system starts billing: settled in the school's old records
   reason?: string;
   lines: BillLine[];
   baseTotal: number;
@@ -56,6 +66,7 @@ export interface BillingContext {
   transportHead: { id: number; name: string; code: string };
   concessions: ConcessionContext;
   dueDay?: number; // Fees → Settings → Monthly bills (default 10th); one day for the whole bill
+  billingFrom?: string | null; // "YYYY-MM": first month billed in this system (null = no limit)
 }
 
 const getOrCreateTransportHead = async (db: any) =>
@@ -98,9 +109,9 @@ export const loadBillingContext = async (db: any, studentId: number, sessionId: 
     loadTransportContext(db, studentId),
     getOrCreateTransportHead(db),
     loadConcessionContext(db, studentId),
-    db.feeBillingSetting.findUnique({ where: { id: 1 }, select: { dueDay: true } }),
+    db.feeBillingSetting.findUnique({ where: { id: 1 }, select: { dueDay: true, billingFrom: true } }),
   ]);
-  return { sessionId, student, feeStructure, transportAssignments, transportHead, concessions, dueDay: settings?.dueDay ?? 10 };
+  return { sessionId, student, feeStructure, transportAssignments, transportHead, concessions, dueDay: settings?.dueDay ?? 10, billingFrom: settings?.billingFrom ?? null };
 };
 
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -117,6 +128,9 @@ export const computeMonthBill = (ctx: BillingContext, month: number, year: numbe
   const dueDate = new Date(year, month - 1, Math.min(ctx.dueDay ?? 10, daysInMonth));
 
   if (!student.isActive) return empty("Student is not active (withdrawn / left)", true);
+  if (ctx.billingFrom && periodKey(year, month) < ctx.billingFrom) {
+    return { ...empty(`Settled in the school's old fee records (this system bills from ${billingFromLabel(ctx.billingFrom)}; any dues left are on the opening "Previous Dues" bill)`, true), oldRecords: true };
+  }
   const admission = student.admissionDate ? dayStart(new Date(student.admissionDate)) : null;
   if (admission && admission > monthEnd) return empty(`Admitted on ${admission.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}, after this month`, true);
   const isJoiningMonth = !!admission && admission >= monthStart;

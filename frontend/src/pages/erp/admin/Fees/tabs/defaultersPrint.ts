@@ -16,6 +16,7 @@ export interface PrintDefaulter {
   totalDue: number;
   oldestDueDate: string | null;
   daysOverdue: number;
+  isOverdue?: boolean;
 }
 
 export type { PrintSchool };
@@ -71,7 +72,7 @@ const rollKey = (r: string) => (Number.isFinite(Number(r)) ? Number(r) : Number.
 
 export const printDefaultersReport = (
   rows: PrintDefaulter[],
-  opts: { school?: PrintSchool | null; filters: string[]; preparedBy?: string | null }
+  opts: { school?: PrintSchool | null; filters: string[]; preparedBy?: string | null; allDues?: boolean }
 ) => {
   const school = opts.school ?? {};
   const generated = new Date();
@@ -81,7 +82,8 @@ export const printDefaultersReport = (
   for (const r of rows) groups.set(r.classSection, [...(groups.get(r.classSection) ?? []), r]);
   const classOrder = [...groups.keys()].sort((a, b) => classRank(a) - classRank(b) || a.localeCompare(b, "en", { numeric: true }));
   const grand = rows.reduce((s, r) => s + r.totalDue, 0);
-  const over60 = rows.filter((r) => r.daysOverdue > 60).length;
+  const over60 = rows.filter((r) => r.isOverdue !== false && r.daysOverdue > 60).length;
+  const heading = opts.allDues ? "Fee Dues List" : "Fee Defaulters List";
 
   let sno = 0;
   const body = classOrder
@@ -97,7 +99,7 @@ export const printDefaultersReport = (
             <td class="c">${esc(r.rollNo || "—")}</td>
             <td>${esc(r.contactNumber || "—")}</td>
             <td>${esc(monthRanges(r.overdueMonths))}</td>
-            <td class="nw">${shortDate(r.oldestDueDate)}<div class="sub">${r.daysOverdue} days overdue</div></td>
+            <td class="nw">${shortDate(r.oldestDueDate)}<div class="sub">${r.isOverdue === false ? "not due yet" : `${r.daysOverdue} days overdue`}</div></td>
             <td class="r"><b>${money(r.totalDue)}</b></td>
           </tr>`
         )
@@ -114,7 +116,7 @@ export const printDefaultersReport = (
   const contact = [school.phone && `Ph: ${school.phone}`, school.email].filter(Boolean).join(" · ");
   const logo = school.logoUrl && /^https?:\/\//.test(school.logoUrl) ? `<img class="logo" src="${esc(school.logoUrl)}" alt="">` : "";
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Fee Defaulters List — ${esc(date(generated))}</title>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${heading} — ${esc(date(generated))}</title>
 <style>
   @page { size: A4 portrait; margin: 10mm 8mm 13mm; @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt sans-serif; color: #666; } }
   * { box-sizing: border-box; }
@@ -157,7 +159,7 @@ export const printDefaultersReport = (
     </div><span class="spacer"></span>
   </div>
   <div class="title">
-    <h2>Fee Defaulters List</h2>
+    <h2>${heading}</h2>
     <div class="meta">${opts.filters.map(esc).join(" · ")}<br>Generated on ${esc(generated.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }))}</div>
   </div>
   <div class="summary">
@@ -169,7 +171,7 @@ export const printDefaultersReport = (
   <table>
     <thead><tr>
       <th class="c" style="width:5%">S.No</th><th style="width:23%">Student</th><th style="width:12%">Adm. No</th><th class="c" style="width:5%">Roll</th>
-      <th style="width:12%">Contact</th><th style="width:17%">Overdue months</th><th style="width:13%">Due since</th><th class="r" style="width:13%">Amount due</th>
+      <th style="width:12%">Contact</th><th style="width:17%">${opts.allDues ? "Months due" : "Overdue months"}</th><th style="width:13%">${opts.allDues ? "Due date" : "Due since"}</th><th class="r" style="width:13%">Amount due</th>
     </tr></thead>
     ${body}
     <tbody><tr class="grand"><td colspan="7">Grand total (${rows.length} students)</td><td class="r">${money(grand)}</td></tr></tbody>

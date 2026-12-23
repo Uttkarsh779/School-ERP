@@ -161,6 +161,7 @@ model Staff {
   bankAccountNo          String?
   bankIfsc               String?
   isExamCoordinator      Boolean             @default(false)
+  canEditStudents        Boolean             @default(false) // class teacher may edit their class's student profile details
   isSubstitutionInCharge Boolean             @default(false)
   assignmentsCreated     Assignment[]
   classesAsClassTeacher  ClassSection[]
@@ -246,6 +247,11 @@ model Student {
   health               StudentHealth?
   transportAssignments StudentTransportAssignment[]
   TermRemark           TermRemark[]
+  houseId              Int?
+  house                House?                       @relation(fields: [houseId], references: [id], onDelete: SetNull)
+  canEditProfile       Boolean                      @default(false) // student may request changes to their contact/family details
+  profileRequests      StudentProfileRequest[]
+  editLogs             StudentEditLog[]
   vaccinations         Vaccination[]
 
   @@unique([classSectionId, rollNo])
@@ -609,6 +615,11 @@ model LateFeeRule {
   feeType         LateFeeType     @default(FIXED)
   amount          Decimal         @default(0) @db.Decimal(10, 2)
   slabsJson       String?
+  // Day of the month (1-28): the fine starts the day after it, in each bill's month. Null = old
+  // rules that count gracePeriodDays from the due date instead.
+  fineAfterDay    Int?
+  // Off = no late fine is charged in this session (the rule is kept so it can be turned back on).
+  isActive        Boolean         @default(true)
   createdAt       DateTime        @default(now())
   session         AcademicSession @relation(fields: [sessionId], references: [id])
 }
@@ -646,8 +657,12 @@ model TransportVillage {
   name        String                       @unique
   monthlyFee  Decimal                      @db.Decimal(10, 2)
   isActive    Boolean                      @default(true)
+  // The trip that picks this village up, and its place in that trip's stops.
+  routeId     Int?
+  stopOrder   Int?
   createdAt   DateTime                     @default(now())
   updatedAt   DateTime                     @default(now()) @updatedAt
+  route       TransportRoute?              @relation(fields: [routeId], references: [id], onDelete: SetNull)
   assignments StudentTransportAssignment[]
   feeHistory  VillageFeeHistory[]
 }
@@ -693,24 +708,38 @@ model Notice {
   @@index([postedByUserId])
 }
 
+// A route is one trip of a vehicle (e.g. R1 = the Magic's 1st morning trip). Villages are put
+// on a trip; a student's trip is their own route, else their village's trip.
 model TransportRoute {
-  id        Int       @id @default(autoincrement())
+  id        Int                @id @default(autoincrement())
   routeName String
   stops     String?
+  vehicleId Int?
+  tripNo    Int?
+  startTime String? // "07:10", morning pick-up
+  isActive  Boolean            @default(true)
   students  Student[]
-  vehicles  Vehicle[]
+  vehicles  Vehicle[]          @relation("VehicleDefaultRoute")
+  vehicle   Vehicle?           @relation("VehicleTrips", fields: [vehicleId], references: [id], onDelete: SetNull)
+  villages  TransportVillage[]
 }
 
 model Vehicle {
-  id            Int             @id @default(autoincrement())
-  vehicleNo     String          @unique
+  id            Int              @id @default(autoincrement())
+  vehicleNo     String           @unique
+  vehicleType   String? // Magic, Cruiser, Bus, Van, Auto, ...
+  model         String? // e.g. Tata Magic Express
   driverContact String?
   capacity      Int?
+  // Old single-route link, no longer used: trips point at their vehicle (TransportRoute.vehicleId).
   routeId       Int?
   driverName    String?
   ownerContact  String?
   ownerName     String?
-  route         TransportRoute? @relation(fields: [routeId], references: [id])
+  notes         String?
+  isActive      Boolean          @default(true)
+  route         TransportRoute?  @relation("VehicleDefaultRoute", fields: [routeId], references: [id])
+  trips         TransportRoute[] @relation("VehicleTrips")
 }
 
 model Assignment {
@@ -1055,6 +1084,7 @@ model FeeBillingSetting {
   lastAutoRunPeriod  String?
   lastAutoRunAt      DateTime?
   lastAutoRunSummary String?
+  billingFrom        String?
   updatedByUserId    Int?
   updatedAt          DateTime  @default(now()) @updatedAt
 }
@@ -2000,4 +2030,46 @@ enum LeaveStatus {
   APPROVED
   REJECTED
   CANCELLED
+}
+
+// School houses (Red, Blue, Green, Yellow…). Students belong to one; set in Settings.
+model House {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  color     String?
+  isActive  Boolean   @default(true)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  students  Student[]
+}
+
+// A student's request to change their own contact/family details. The class teacher (when
+// allowed to edit) or the office approves or rejects it; approved values go on the record.
+model StudentProfileRequest {
+  id                Int       @id @default(autoincrement())
+  studentId         Int
+  changes           Json // { field: { old, new } }
+  status            String    @default("PENDING") // PENDING | APPROVED | REJECTED | WITHDRAWN
+  requestedByUserId Int
+  reviewedByUserId  Int?
+  reviewNote        String?
+  createdAt         DateTime  @default(now())
+  reviewedAt        DateTime?
+  student           Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, status])
+}
+
+// Every change to a student's details: who, when, from where, old and new values.
+model StudentEditLog {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  userId    Int
+  role      String
+  source    String // OFFICE | CLASS_TEACHER | STUDENT_REQUEST | BULK
+  changes   Json // { field: { old, new } }
+  createdAt DateTime @default(now())
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, createdAt])
 }

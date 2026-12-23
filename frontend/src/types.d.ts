@@ -107,6 +107,10 @@ interface IStudent {
   previousSchool?: string | null;
   transportRouteId?: number | null;
   transportRoute?: ITransportRoute | null;
+  transportAssignments?: Array<{ village?: { name: string } | null }>;
+  houseId?: number | null;
+  house?: { id: number; name: string; color: string | null } | null;
+  canEditProfile?: boolean; // may ask for changes to their contact/family details
   isActive: boolean;
   createdAt: string;
 }
@@ -240,13 +244,24 @@ interface ITransportRoute {
   id: number;
   routeName: string;
   stops?: string | null;
+  vehicleId?: number | null;
+  tripNo?: number | null;
+  startTime?: string | null;
+  isActive?: boolean;
+  vehicle?: IVehicle | null;
   vehicles?: IVehicle[];
+  villages?: Array<{ id: number; name: string; stopOrder: number | null; _count?: { assignments: number } }>;
   _count?: { students: number };
 }
 
 interface IVehicle {
   id: number;
   vehicleNo: string;
+  vehicleType?: string | null;
+  model?: string | null;
+  notes?: string | null;
+  isActive?: boolean;
+  trips?: Array<{ id: number; routeName: string; tripNo: number | null; startTime: string | null; isActive: boolean }>;
   driverName?: string | null;
   driverContact?: string | null;
   ownerName?: string | null;

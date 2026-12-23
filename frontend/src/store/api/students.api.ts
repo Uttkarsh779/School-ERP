@@ -23,6 +23,7 @@ export interface StudentProfileInput {
   nationality?: string;
   previousSchool?: string;
   admissionDate?: string;
+  houseId?: number | null;
 }
 
 export type CreateStudentInput = StudentProfileInput & {

@@ -22,12 +22,15 @@ import { useLazyGetNextAdmissionNoQuery, useCreateStudentMutation, useGetStudent
 import type { CreateStudentInput } from "../../../../store/api/students.api";
 import StudentFormFields from "./StudentFormFields";
 import { emptyStudentFormValues, type StudentFormValues } from "./studentForm";
-import BulkImportPanel from "./BulkImportPanel";
 import BulkPhotoUploadModal from "./photos/BulkPhotoUploadModal";
 import { useIdCards } from "../../../../components/shared/Print/useIdCards";
 import styles from "./StudentsPage.module.css";
 import { useCan } from "../../../../store/permissions";
 import StudentExportsModal from "./StudentExportsModal";
+import StudentListPrintModal from "./StudentListPrintModal";
+import { classRank } from "../../../../components/shared/Print/studentListPrint";
+import { useGetProfileRequestsQuery } from "../../../../store/api/studentEdit.api";
+import ProfileRequestsPanel from "../../../../components/shared/ProfileRequests/ProfileRequestsPanel";
 
 const StudentsPage = () => {
   const can = useCan();
@@ -38,6 +41,9 @@ const StudentsPage = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isPrintListOpen, setIsPrintListOpen] = useState(false);
+  const [isRequestsOpen, setIsRequestsOpen] = useState(false);
+  const { data: pendingRequests = [] } = useGetProfileRequestsQuery(undefined, { skip: !can("students.permissions") });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -126,6 +132,7 @@ const StudentsPage = () => {
       contactNumber: values.contactNumber || undefined,
       nationality: values.nationality || undefined,
       previousSchool: values.previousSchool || undefined,
+      houseId: values.houseId ? Number(values.houseId) : undefined,
     };
 
     try {
@@ -182,10 +189,11 @@ const StudentsPage = () => {
   const activeCount = useMemo(() => students?.filter((s) => s.isActive).length || 0, [students]);
 
   const columns: TableColumn<IStudent>[] = [
-    { key: "rollNo", label: "Roll No", width: "90px" },
+    { key: "rollNo", label: "Roll No", width: "90px", sortValue: (s) => { const n = parseInt(s.rollNo, 10); return Number.isNaN(n) ? s.rollNo : n; } },
     {
       key: "name",
       label: "Student Name",
+      sortValue: (s) => s.name,
       render: (s) => (
         <div>
           <Link to={`/admin/students/${s.id}`} className={styles.nameLink}>
@@ -195,10 +203,15 @@ const StudentsPage = () => {
         </div>
       ),
     },
-    { key: "admissionNo", label: "Admission No" },
+    { key: "admissionNo", label: "Reg No", sortValue: (s) => s.admissionNo },
     {
       key: "classSection",
       label: "Class & Section",
+      // School order (NUR, LKG, UKG, I … X), then section, then roll number.
+      sortValue: (s) =>
+        s.classSection
+          ? `${String(classRank(s.classSection.className) * 10).padStart(5, "0")} ${s.classSection.className} ${s.classSection.section} ${String(parseInt(s.rollNo, 10) || 0).padStart(4, "0")}`
+          : null,
       render: (s) => (s.classSection ? `${s.classSection.className} - ${s.classSection.section}` : "Unassigned"),
     },
     {
@@ -246,6 +259,15 @@ const StudentsPage = () => {
     printStudents(list);
   };
 
+  // What the printed list says it shows: the filters as they are on screen.
+  const listFilterLabel = [
+    classSectionId ? classSectionOptions.find((o) => String(o.value) === classSectionId)?.label ?? "One class" : "All classes",
+    statusFilter === "ALL" ? "Active and left" : statusFilter === "ACTIVE" ? "Active only" : "Left only",
+    searchQuery.trim() ? `search "${searchQuery.trim()}"` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div className={styles.section} style={{ marginTop: 0 }}>
       <PageHeader
@@ -253,10 +275,20 @@ const StudentsPage = () => {
         subtitle="View, search, and manage all student profiles across RRS Intl School"
         actions={
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem" }}>
-            {can("exports.students") && (
-              <Button type="button" variant="outline" icon={<Icon name="download" />} onClick={() => setIsExportOpen(true)}>
-                Export
+            {can("students.permissions") && (
+              <Button type="button" variant={pendingRequests.length ? "primary" : "outline"} icon={<Icon name="bell" />} onClick={() => setIsRequestsOpen(true)}>
+                Change requests{pendingRequests.length ? ` (${pendingRequests.length})` : ""}
               </Button>
+            )}
+            {can("exports.students") && (
+              <>
+                <Button type="button" variant="outline" icon={<Icon name="printer" />} onClick={() => setIsPrintListOpen(true)} disabled={!filteredStudents.length}>
+                  Print list
+                </Button>
+                <Button type="button" variant="outline" icon={<Icon name="download" />} onClick={() => setIsExportOpen(true)}>
+                  Export
+                </Button>
+              </>
             )}
             {can("certificates") && (
               <Button type="button" variant="outline" icon={<Icon name="fileText" />} onClick={() => navigate("/admin/certificates")}>
@@ -332,10 +364,6 @@ const StudentsPage = () => {
 
       {isPhotoUploadOpen && <BulkPhotoUploadModal onClose={() => setIsPhotoUploadOpen(false)} />}
 
-      <div className={styles.section}>
-        <BulkImportPanel />
-      </div>
-
       {isModalOpen && (
         <Modal title="New Student Registration" onClose={closeModal}>
           <form onSubmit={handleSubmit(onSubmit)}>
@@ -370,6 +398,17 @@ const StudentsPage = () => {
             setPendingDeactivate(null);
           }}
         />
+      )}
+      {isRequestsOpen && (
+        <Modal title="Students' change requests" size="lg" onClose={() => setIsRequestsOpen(false)}>
+          <p style={{ margin: "0 0 0.9rem", fontSize: "0.88rem", color: "var(--erp-text-muted)" }}>
+            Students who are allowed (Settings → Students) can ask to change their contact and family details. Approve to update the record, or reject with a reason.
+          </p>
+          <ProfileRequestsPanel />
+        </Modal>
+      )}
+      {isPrintListOpen && (
+        <StudentListPrintModal students={filteredStudents} filterLabel={listFilterLabel} onClose={() => setIsPrintListOpen(false)} />
       )}
       {isExportOpen && <StudentExportsModal status={statusFilter} onClose={() => setIsExportOpen(false)} />}
     </div>

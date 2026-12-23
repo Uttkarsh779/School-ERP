@@ -36,17 +36,30 @@ export const updateBillingSettings = async (actor: { id: number }, body: any) =>
   }
   if (body?.generateDay !== undefined) data.generateDay = dayField(body.generateDay, "Bill generation day");
   if (body?.dueDay !== undefined) data.dueDay = dayField(body.dueDay, "Fee due day");
+  if (body?.billingFrom !== undefined) {
+    const v = body.billingFrom === null || body.billingFrom === "" ? null : String(body.billingFrom);
+    if (v !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) throw httpError(400, "Billing start must be a month like 2027-01");
+    data.billingFrom = v;
+  }
   // A bill made after its due date would be overdue, and fined, from the day it's generated.
   const next = { ...before, ...data };
   if (next.autoGenerate && next.dueDay < next.generateDay) throw httpError(400, `Bills are generated on day ${next.generateDay}, so the fee due day can't be earlier than that`);
+  if (data.dueDay !== undefined) {
+    // The late fine can't start before the bill is due.
+    const rules = await prisma.lateFeeRule.findMany({ where: { fineAfterDay: { not: null }, session: { isCurrent: true } }, orderBy: { createdAt: "desc" }, take: 1 });
+    const fineDay = rules[0]?.isActive ? rules[0].fineAfterDay : null;
+    if (fineDay && next.dueDay > fineDay) {
+      throw httpError(400, `The late fine starts after day ${fineDay}, so the fee due day can't be later than that. Change the late-fee rule first.`);
+    }
+  }
   const after = await prisma.feeBillingSetting.update({ where: { id: 1 }, data });
   await createAuditLog({
     action: "UPDATE_BILLING_SETTINGS",
     entityType: "FeeBillingSetting",
     entityId: 1,
     userId: actor.id,
-    oldValues: { autoGenerate: before.autoGenerate, generateDay: before.generateDay, dueDay: before.dueDay },
-    newValues: { autoGenerate: after.autoGenerate, generateDay: after.generateDay, dueDay: after.dueDay },
+    oldValues: { autoGenerate: before.autoGenerate, generateDay: before.generateDay, dueDay: before.dueDay, billingFrom: before.billingFrom },
+    newValues: { autoGenerate: after.autoGenerate, generateDay: after.generateDay, dueDay: after.dueDay, billingFrom: after.billingFrom },
   });
   return after;
 };

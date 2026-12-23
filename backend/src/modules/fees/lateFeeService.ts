@@ -2,10 +2,13 @@
 // payment desk, ledger, defaulters, Razorpay order amount) and every payment path uses
 // this, so all of them always agree.
 //
-// Rule: the session's latest LateFeeRule. With no rule configured, no late fee is charged.
-//   overdueDays <= gracePeriodDays      -> 0
+// Rule: the session's latest LateFeeRule. With no rule, or the latest one switched off, no late fee is charged.
+//   fineAfterDay N (1-28): a charge is late from the day after the Nth of its due date's month
+//   (never before the due date itself). daysLate = 1 on the first late day.
+//   (Old rules without fineAfterDay: daysLate = days past the due date minus gracePeriodDays.)
+//   daysLate <= 0 -> 0
 //   FIXED  -> amount, once
-//   DAILY  -> amount x (overdueDays - gracePeriodDays)
+//   DAILY  -> amount x daysLate
 //   SLAB   -> slabsJson = [{ "uptoDays": 10, "amount": 100 }, { "uptoDays": null, "amount": 500 }]
 //             (first slab whose uptoDays >= overdueDays; uptoDays null = no upper limit)
 // The fine is charged ONCE per student per billing month (one monthly bill = one fine), not
@@ -16,6 +19,7 @@
 
 export type LateFeeRuleLike = {
   gracePeriodDays: number;
+  fineAfterDay?: number | null;
   feeType: "FIXED" | "DAILY" | "SLAB";
   amount: unknown;
   slabsJson?: string | null;
@@ -53,17 +57,28 @@ export const parseSlabs = (raw: unknown): Slab[] => {
   return slabs.sort((a, b) => (a.uptoDays ?? Infinity) - (b.uptoDays ?? Infinity));
 };
 
+// Days a charge is late on `asOf` (0 or less = not late yet).
+export const daysLateFor = (dueDate: Date, rule: LateFeeRuleLike, asOf = new Date()) => {
+  const due = new Date(dueDate);
+  if (rule.fineAfterDay) {
+    const lastDay = new Date(due.getFullYear(), due.getMonth(), rule.fineAfterDay);
+    const deadline = lastDay > due ? lastDay : due; // start of the last day without a fine
+    return Math.floor((asOf.getTime() - deadline.getTime()) / DAY_MS);
+  }
+  return Math.floor((asOf.getTime() - due.getTime()) / DAY_MS) - rule.gracePeriodDays;
+};
+
 // Late fee a charge has accrued by `asOf` under `rule` (before waivers).
 export const accruedLateFee = (dueDate: Date, rule: LateFeeRuleLike | null, asOf = new Date()): number => {
   if (!rule) return 0;
-  const overdueDays = Math.floor((asOf.getTime() - new Date(dueDate).getTime()) / DAY_MS);
-  if (overdueDays <= rule.gracePeriodDays) return 0;
+  const daysLate = daysLateFor(dueDate, rule, asOf);
+  if (daysLate <= 0) return 0;
   const amount = num(rule.amount);
   if (rule.feeType === "FIXED") return amount;
-  if (rule.feeType === "DAILY") return amount * (overdueDays - rule.gracePeriodDays);
+  if (rule.feeType === "DAILY") return amount * daysLate;
   try {
     const slabs = parseSlabs(rule.slabsJson ?? "[]");
-    const slab = slabs.find((s) => s.uptoDays === null || overdueDays <= s.uptoDays) ?? slabs[slabs.length - 1];
+    const slab = slabs.find((s) => s.uptoDays === null || daysLate <= s.uptoDays) ?? slabs[slabs.length - 1];
     return slab ? slab.amount : 0;
   } catch {
     return 0; // malformed slabs: charge nothing rather than guess
@@ -80,13 +95,18 @@ export const effectiveLateFee = (charge: ChargeLike, rule: LateFeeRuleLike | nul
 export const outstandingOf = (charge: ChargeLike, lateFee: number) =>
   Math.max(0, num(charge.baseAmount) - num(charge.discountAmount) + lateFee - num(charge.paidAmount));
 
-// Latest rule per session id.
+// Latest rule per session id (left out when that rule is switched off).
 export const loadRules = async (db: any, sessionIds: number[]) => {
   const ids = [...new Set(sessionIds)];
   if (ids.length === 0) return new Map<number, LateFeeRuleLike>();
   const rules = await db.lateFeeRule.findMany({ where: { sessionId: { in: ids } }, orderBy: { createdAt: "desc" } });
   const bySession = new Map<number, LateFeeRuleLike>();
-  for (const r of rules) if (!bySession.has(r.sessionId)) bySession.set(r.sessionId, r);
+  const seen = new Set<number>();
+  for (const r of rules) {
+    if (seen.has(r.sessionId)) continue;
+    seen.add(r.sessionId);
+    if (r.isActive !== false) bySession.set(r.sessionId, r);
+  }
   return bySession;
 };
 

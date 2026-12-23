@@ -14,42 +14,6 @@ export const TransportBillingPolicy = {
   NEXT_PERIOD: "NEXT_PERIOD" as const,
 };
 
-export const seedDefaultVillages = async () => {
-  const totalCount = await prisma.transportVillage.count();
-  if (totalCount > 0) return;
-
-  const dummyVillages = [
-    { name: "Rampur", monthlyFee: 1200 },
-    { name: "Lakshmipur", monthlyFee: 1500 },
-    { name: "Haripur", monthlyFee: 1800 },
-    { name: "Madhopur", monthlyFee: 2000 },
-    { name: "Shivnagar", monthlyFee: 2200 },
-    { name: "Rajapur", monthlyFee: 2500 },
-    { name: "Chandipur", monthlyFee: 1700 },
-    { name: "Sultanpur", monthlyFee: 2800 },
-  ];
-
-  for (const item of dummyVillages) {
-    const existing = await prisma.transportVillage.findUnique({ where: { name: item.name } });
-    if (!existing) {
-      const village = await prisma.transportVillage.create({
-        data: {
-          name: item.name,
-          monthlyFee: item.monthlyFee,
-          isActive: true,
-        },
-      });
-      await prisma.villageFeeHistory.create({
-        data: {
-          villageId: village.id,
-          monthlyFee: item.monthlyFee,
-          effectiveDate: new Date(),
-        },
-      });
-    }
-  }
-};
-
 export const listVillages = async (includeInactive = false) => {
   return prisma.transportVillage.findMany({
     where: includeInactive ? undefined : { isActive: true },

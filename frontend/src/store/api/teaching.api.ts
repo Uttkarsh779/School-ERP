@@ -9,6 +9,8 @@ interface ApiEnvelope<T> {
 }
 
 export interface ClassRoster {
+  canEdit: boolean; // class teacher with editing turned on by the office
+  pendingRequests: number; // students' change requests waiting for review
   classSection: { id: number; label: string; classTeacher: string | null } | null;
   access: "CLASS_TEACHER" | "SUBJECT";
   latestExam: { id: number; name: string } | null;
@@ -20,6 +22,7 @@ export interface ClassRoster {
     gender: string | null;
     photoUrl: string | null;
     fatherName: string | null;
+    house: { id: number; name: string; color: string | null } | null;
     contact: string | null;
     attendanceMonth: number | null;
     attendanceOverall: number | null;

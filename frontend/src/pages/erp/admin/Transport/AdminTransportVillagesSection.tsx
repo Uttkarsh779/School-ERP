@@ -510,7 +510,7 @@ export const AdminTransportVillagesSection = () => {
       {pendingDeleteAssignment && (
         <ConfirmDialog
           title="Delete Transport Assignment"
-          message={`Delete this assignment for ${pendingDeleteAssignment.student.name}? Use this only for a mistake. If the student has stopped using the bus, use End transport so their bills are corrected.`}
+          message={`Delete this assignment for ${pendingDeleteAssignment.student.name}? Use this only for a mistake. If the student has stopped using the vehicle, use End transport so their bills are corrected.`}
           confirmLabel="Delete Assignment"
           isLoading={isDeletingAssignment}
           onCancel={() => setPendingDeleteAssignment(null)}

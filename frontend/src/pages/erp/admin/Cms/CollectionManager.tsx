@@ -19,7 +19,7 @@ const ICONS = [
   { label: "Building / classrooms", value: "building" },
   { label: "Lab / science", value: "layers" },
   { label: "Library / books", value: "graduationCap" },
-  { label: "Transport / bus", value: "bus" },
+  { label: "Transport / vehicle", value: "bus" },
   { label: "Arts / music", value: "users" },
   { label: "Sports / trophy", value: "star" },
   { label: "Events / calendar", value: "calendar" },

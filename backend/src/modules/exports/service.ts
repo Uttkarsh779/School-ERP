@@ -309,13 +309,13 @@ export const staffSheet = async (): Promise<Sheet[]> => {
 
 // ---- Fees ------------------------------------------------------------------------------------
 
-export const duesSheet = async (classSectionId?: number): Promise<Sheet[]> => {
-  const rows = (await getDefaultersReport(classSectionId)).sort((a: any, b: any) => b.totalDue - a.totalDue);
+export const duesSheet = async (classSectionId?: number, includeNotDue = false): Promise<Sheet[]> => {
+  const rows = (await getDefaultersReport(classSectionId, { includeNotDue })).sort((a: any, b: any) => b.totalDue - a.totalDue);
   const total = rows.reduce((s: number, r: any) => s + r.totalDue, 0);
   return [
     {
-      name: "Overdue fees",
-      note: `Students with overdue fees (late fine included): ${rows.length}, total ₹${total.toLocaleString("en-IN", { maximumFractionDigits: 2 })}.`,
+      name: includeNotDue ? "Fee dues" : "Overdue fees",
+      note: `${includeNotDue ? "Students with unpaid fees" : "Students with overdue fees"} (late fine included): ${rows.length}, total ₹${total.toLocaleString("en-IN", { maximumFractionDigits: 2 })}.`,
       columns: [
         { header: "Admission no.", key: "admissionNo", width: 14 },
         { header: "Name", key: "studentName", width: 24 },
@@ -323,8 +323,8 @@ export const duesSheet = async (classSectionId?: number): Promise<Sheet[]> => {
         { header: "Roll no.", key: "rollNo", width: 8 },
         { header: "Father's name", key: "fatherName", width: 22 },
         { header: "Phone", key: "contactNumber", width: 13 },
-        { header: "Overdue months", key: "months", width: 30 },
-        { header: "Overdue (₹)", key: "totalDue", type: "money", width: 13 },
+        { header: includeNotDue ? "Months due" : "Overdue months", key: "months", width: 30 },
+        { header: includeNotDue ? "Due (₹)" : "Overdue (₹)", key: "totalDue", type: "money", width: 13 },
         { header: "Oldest due date", key: "oldestDueDate", type: "date", width: 13 },
         { header: "Days overdue", key: "daysOverdue", type: "number", width: 10 },
       ],
@@ -552,7 +552,7 @@ export const transportRiders = async (): Promise<TransportRider[]> => {
   const assignments = await prisma.studentTransportAssignment.findMany({
     where: { status: "ACTIVE", student: { isActive: true } },
     include: {
-      village: { select: { name: true, monthlyFee: true } },
+      village: { select: { name: true, monthlyFee: true, route: { select: { routeName: true, vehicle: { select: { vehicleNo: true, vehicleType: true, driverName: true, driverContact: true } } } } } },
       student: {
         select: {
           name: true,
@@ -563,17 +563,19 @@ export const transportRiders = async (): Promise<TransportRider[]> => {
           motherContact: true,
           contactNumber: true,
           classSection: { select: { className: true, section: true } },
-          transportRoute: { select: { routeName: true, vehicles: { select: { vehicleNo: true, driverName: true, driverContact: true } } } },
+          transportRoute: { select: { routeName: true, vehicle: { select: { vehicleNo: true, vehicleType: true, driverName: true, driverContact: true } }, vehicles: { select: { vehicleNo: true, driverName: true, driverContact: true } } } },
         },
       },
     },
   });
   const rows = assignments.map((t: any) => {
     const s = t.student;
-    const vehicles: any[] = s.transportRoute?.vehicles ?? [];
+    // The student's own route, else the trip that picks up their village; its vehicle.
+    const route = s.transportRoute ?? t.village.route ?? null;
+    const vehicles: any[] = route?.vehicle ? [route.vehicle] : route?.vehicles ?? [];
     return {
-      route: s.transportRoute?.routeName ?? null,
-      vehicle: vehicles.map((v) => v.vehicleNo).join(", ") || null,
+      route: route?.routeName ?? null,
+      vehicle: vehicles.map((v) => [v.vehicleType, v.vehicleNo].filter(Boolean).join(" ")).join(", ") || null,
       driver: vehicles.map((v) => [v.driverName, v.driverContact].filter(Boolean).join(" ")).filter(Boolean).join("; ") || null,
       stop: t.village.name,
       className: classLabel(s.classSection),

@@ -22,6 +22,7 @@ type MonthRow = {
   quarter: string;
   status: "PAID" | "PARTIALLY_PAID" | "OVERDUE" | "DUE" | "UNBILLED" | "NOT_APPLICABLE";
   statusReason?: string;
+  oldRecords?: boolean; // before this system's billing start: settled in the old records
   baseAmount: number;
   lateFeeAmount: number;
   paidAmount: number;
@@ -406,11 +407,11 @@ const MultiMonthPaymentDesk = ({ initialStudentId, onPaymentSuccess }: MultiMont
                       <span className={styles.monthName}>
                         {m.monthName.slice(0, 3)} {m.year}
                       </span>
-                      <Badge tone={STATUS_META[m.status].tone}>{STATUS_META[m.status].label}</Badge>
+                      <Badge tone={m.oldRecords ? "success" : STATUS_META[m.status].tone}>{m.oldRecords ? "Settled" : STATUS_META[m.status].label}</Badge>
                     </div>
                     <div className={styles.monthAmount}>{isPaid ? inr(m.paidAmount) : inr(m.balanceDue)}</div>
                     <div className={shared.muted}>
-                      {notEnrolled ? "not on roll" : isPaid ? "paid" : `of ${inr(m.baseAmount)} fee`}
+                      {m.oldRecords ? "in old records" : notEnrolled ? "not on roll" : isPaid ? "paid" : `of ${inr(m.baseAmount)} fee`}
                       {m.lateFeeAmount > 0 && !isPaid && <span className={shared.danger}> · +{inr(m.lateFeeAmount)} late</span>}
                     </div>
                     {open && (

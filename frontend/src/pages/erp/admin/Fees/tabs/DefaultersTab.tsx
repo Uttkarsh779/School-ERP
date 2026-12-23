@@ -23,19 +23,26 @@ type Defaulter = {
   overdueMonths?: string[];
   overdueChargesCount: number;
   totalDue: number;
+  overdueAmount?: number;
+  isOverdue?: boolean;
   oldestDueDate: string | null;
   daysOverdue: number;
 };
 
-// Students with at least one charge past its due date (late fees included, from the
-// configured rule). "Collect" jumps to the payment desk with the student selected.
+// Students with unpaid fees (late fees included, from the configured rule). "All dues" lists
+// every unpaid bill, including bills not yet past their due date; "Only overdue" lists the
+// defaulters. "Collect" jumps to the payment desk with the student selected.
 const DefaultersTab = ({ onCollect }: { onCollect?: (studentId: number) => void }) => {
   const { data: classSections } = useGetClassSectionsQuery();
   const can = useCan();
   const [classId, setClassId] = useState("");
   const [search, setSearch] = useState("");
   const [minDays, setMinDays] = useState("");
-  const { data, isLoading, isError, refetch } = useGetFeeDefaultersQuery(classId ? { classSectionId: Number(classId) } : undefined);
+  const [show, setShow] = useState<"all" | "overdue">("all");
+  const { data, isLoading, isError, refetch } = useGetFeeDefaultersQuery({
+    ...(classId ? { classSectionId: Number(classId) } : {}),
+    ...(show === "all" ? { scope: "all" as const } : {}),
+  });
   const { data: site } = useGetPublicWebsiteDataQuery();
   const me = useAppSelector((s) => s.auth.user);
 
@@ -44,21 +51,23 @@ const DefaultersTab = ({ onCollect }: { onCollect?: (studentId: number) => void 
     return ((data ?? []) as Defaulter[])
       .filter((d) => d.totalDue > 0)
       .filter((d) => !q || d.studentName.toLowerCase().includes(q) || d.admissionNo.toLowerCase().includes(q))
-      .filter((d) => !minDays || d.daysOverdue >= Number(minDays))
+      .filter((d) => !minDays || (d.isOverdue !== false && d.daysOverdue >= Number(minDays)))
       .sort((a, b) => b.totalDue - a.totalDue);
   }, [data, search, minDays]);
 
   const total = rows.reduce((s, r) => s + r.totalDue, 0);
+  const overdueRows = rows.filter((r) => r.isOverdue !== false);
 
   // Printed list: letterhead (Website settings), the filters in use, class-wise table.
   const printList = () => {
     const cls = classSections?.find((c) => c.id === Number(classId));
     const filters = [
+      show === "all" ? "All unpaid fees" : "Only overdue",
       cls ? `Class ${classLabel(cls)}` : "All classes",
       minDays ? `Overdue ${minDays}+ days` : "Any overdue period",
       ...(search.trim() ? [`Search "${search.trim()}"`] : []),
     ];
-    printDefaultersReport(rows, { school: site?.settings, filters, preparedBy: me?.name ?? null });
+    printDefaultersReport(rows, { school: site?.settings, filters, preparedBy: me?.name ?? null, allDues: show === "all" });
   };
 
   const columns: TableColumn<Defaulter>[] = [
@@ -76,16 +85,22 @@ const DefaultersTab = ({ onCollect }: { onCollect?: (studentId: number) => void 
     },
     { key: "classSection", label: "Class" },
     { key: "contactNumber", label: "Contact", render: (d) => d.contactNumber ?? "—" },
-    { key: "overdueChargesCount", label: "Overdue items" },
+    { key: "months", label: "Months", render: (d) => (d.overdueMonths?.length ? d.overdueMonths.join(", ") : "—") },
     {
       key: "daysOverdue",
-      label: "Overdue since",
-      render: (d) => (
-        <div>
-          <Badge tone={d.daysOverdue > 60 ? "danger" : d.daysOverdue > 30 ? "warning" : "info"}>{d.daysOverdue} days</Badge>
-          <div className={styles.muted}>{fmtDate(d.oldestDueDate)}</div>
-        </div>
-      ),
+      label: "Status",
+      render: (d) =>
+        d.isOverdue === false ? (
+          <div>
+            <Badge tone="info">Not due yet</Badge>
+            <div className={styles.muted}>Due {fmtDate(d.oldestDueDate)}</div>
+          </div>
+        ) : (
+          <div>
+            <Badge tone={d.daysOverdue > 60 ? "danger" : d.daysOverdue > 30 ? "warning" : "info"}>{d.daysOverdue} days overdue</Badge>
+            <div className={styles.muted}>Since {fmtDate(d.oldestDueDate)}</div>
+          </div>
+        ),
     },
     { key: "totalDue", label: "Amount due", render: (d) => <span className={`${styles.danger} ${styles.strong}`}>{inr(d.totalDue)}</span> },
     {
@@ -103,24 +118,33 @@ const DefaultersTab = ({ onCollect }: { onCollect?: (studentId: number) => void 
   return (
     <div className={styles.section}>
       <div className={styles.statsGrid}>
-        <StatCard label="Students overdue" value={rows.length} />
-        <StatCard label="Total overdue amount" value={inr(total)} />
-        <StatCard label="Overdue 60+ days" value={rows.filter((r) => r.daysOverdue > 60).length} />
+        <StatCard label={show === "all" ? "Students with dues" : "Students overdue"} value={rows.length} />
+        <StatCard label={show === "all" ? "Total due" : "Total overdue amount"} value={inr(total)} />
+        <StatCard label="Past due date" value={overdueRows.length} />
       </div>
 
       <Card
-        title="Fee defaulters"
-        subtitle="Students with fees past the due date, including late fees"
+        title={show === "all" ? "Fee dues" : "Fee defaulters"}
+        subtitle={show === "all" ? "Every student with unpaid fees, including bills not yet due" : "Students with fees past the due date, including late fees"}
         action={
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             <Button size="sm" variant="outline" onClick={printList} disabled={rows.length === 0}>
               Print list
             </Button>
-            {can("exports.fees") && <ExportButton path="fee-dues" params={{ classSectionId: classId || undefined }} label="Excel" disabled={rows.length === 0} />}
+            {can("exports.fees") && <ExportButton path="fee-dues" params={{ classSectionId: classId || undefined, scope: show === "all" ? "all" : undefined }} label="Excel" disabled={rows.length === 0} />}
           </div>
         }
       >
         <div className={styles.filters}>
+          <Select
+            label="Show"
+            value={show}
+            onChange={(e) => setShow(e.target.value as "all" | "overdue")}
+            options={[
+              { label: "All dues", value: "all" },
+              { label: "Only overdue (past due date)", value: "overdue" },
+            ]}
+          />
           <Select
             label="Class"
             value={classId}
@@ -148,7 +172,7 @@ const DefaultersTab = ({ onCollect }: { onCollect?: (studentId: number) => void 
         ) : isError ? (
           <EmptyState title="Couldn't load defaulters" action={<Button variant="outline" onClick={() => refetch()}>Retry</Button>} />
         ) : (
-          <Table columns={columns} data={rows} keyField="studentId" mobilePrimary="student" stackBelow={900} emptyMessage="No overdue fees — nothing to chase." />
+          <Table columns={columns} data={rows} keyField="studentId" mobilePrimary="student" stackBelow={900} emptyMessage={show === "all" ? "No unpaid fees." : "No fees past their due date yet. Choose \"All dues\" to see bills not yet due."} />
         )}
       </Card>
     </div>

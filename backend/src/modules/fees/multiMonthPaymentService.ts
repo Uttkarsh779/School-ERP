@@ -313,6 +313,7 @@ export const getStudentMonthsChart = async (studentId: number, sessionId?: numbe
           isBilled: false,
           status: "NOT_APPLICABLE",
           statusReason: bill.reason,
+          oldRecords: Boolean(bill.oldRecords),
           baseAmount: 0,
           discountAmount: 0,
           lateFeeAmount: 0,

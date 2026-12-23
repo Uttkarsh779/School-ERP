@@ -6,6 +6,7 @@ import { useAppSelector } from "../../../../store/store";
 import { formatPct, pctTone } from "../Attendance/attendanceFormat";
 import { MODE_LABEL, fmtDate, inr } from "../Fees/feeUtils";
 import SuperAdminInsights from "./SuperAdminInsights";
+import TransportTodayCard from "./TransportTodayCard";
 import styles from "./DashboardPage.module.css";
 import { useCan } from "../../../../store/permissions";
 import { canOpenPath } from "../../../../layouts/AppShell/navConfig";
@@ -339,6 +340,7 @@ const DashboardPage = () => {
       {isSuperAdmin && (
         <>
           <div className={styles.sectionTitle}>Management</div>
+          <TransportTodayCard />
           <SuperAdminInsights />
         </>
       )}
