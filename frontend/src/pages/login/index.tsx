@@ -171,7 +171,7 @@ const Login: React.FC = () => {
                 <form onSubmit={handleSubmit(onSubmit)} className={styles.form}>
                   <Input
                     name="email"
-                    label={loginMode === "family" ? "Admission Number or Email" : "Email"}
+                    label={loginMode === "family" ? "Admission Number or Email" : "Email or Mobile Number"}
                     type="text"
                     register={register}
                     errors={errors}

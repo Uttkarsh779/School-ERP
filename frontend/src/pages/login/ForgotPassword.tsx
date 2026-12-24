@@ -81,14 +81,14 @@ const ForgotPassword: React.FC<{ mode: Mode; onBack: () => void }> = ({ mode, on
         <h1 className={styles.title}>Forgot your password?</h1>
         <p className={styles.subtitle}>
           {isStaff
-            ? "Enter your email. We'll email you a 6-digit code."
+            ? "Enter your email or mobile number. We'll send you a 6-digit code."
             : "Enter the admission number. We'll send a 6-digit code by SMS to the registered mobile number."}
         </p>
         <form onSubmit={requestForm.handleSubmit((d) => sendCode(d.identifier.trim()))} className={styles.form}>
           <Input
             name="identifier"
-            label={isStaff ? "Email" : "Admission Number"}
-            type={isStaff ? "email" : "text"}
+            label={isStaff ? "Email or Mobile Number" : "Admission Number"}
+            type="text"
             register={requestForm.register}
             errors={requestForm.formState.errors}
             required

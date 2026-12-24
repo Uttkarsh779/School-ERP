@@ -112,7 +112,7 @@ export const getDailyTransport = async (query: Record<string, unknown>) => {
 
   type Row = {
     studentId: number; name: string; rollNo: string; admissionNo: string; classSectionId: number; className: string; section: string;
-    fatherName: string | null; phone: string | null; villageId: number; villageName: string;
+    fatherName: string | null; phone: string | null; villageId: number; villageName: string; groupName: string;
     routeId: number | null; routeName: string | null; vehicleId: number | null; vehicleNo: string | null; vehicleType: string | null;
     status: Status; dues: number; classMarked: boolean;
   };
@@ -136,7 +136,8 @@ export const getDailyTransport = async (query: Record<string, unknown>) => {
       studentId: s.id, name: s.name, rollNo: s.rollNo, admissionNo: s.admissionNo, classSectionId: s.classSectionId,
       className: s.classSection?.className ?? "", section: s.classSection?.section ?? "",
       fatherName: s.fatherName ?? null, phone: s.fatherContact || s.contactNumber || s.motherContact || null,
-      villageId: a.villageId, villageName: village?.name ?? "—",
+      // A student under a zone's Others entry shows their own place; counts group them as Others.
+      villageId: a.villageId, villageName: a.otherPlace || village?.name || "—", groupName: village?.name ?? "—",
       routeId: route?.id ?? null, routeName: route?.routeName ?? null,
       vehicleId: vehicle?.id ?? null, vehicleNo: vehicle?.vehicleNo ?? null, vehicleType: vehicle?.vehicleType ?? null,
       status: statusOf.get(s.id) ?? "NOT_MARKED", dues: duesOf.get(s.id) ?? 0, classMarked,
@@ -186,7 +187,7 @@ export const getDailyTransport = async (query: Record<string, unknown>) => {
     }
     const tg = vg.trips.get(tKey)!;
     addTo(tg.tally, r.status, r.dues);
-    if (!tg.villages.has(r.villageId)) tg.villages.set(r.villageId, { id: r.villageId, name: r.villageName, stopOrder: villageById.get(r.villageId)?.stopOrder ?? null, tally: emptyTally() });
+    if (!tg.villages.has(r.villageId)) tg.villages.set(r.villageId, { id: r.villageId, name: r.groupName, stopOrder: villageById.get(r.villageId)?.stopOrder ?? null, tally: emptyTally() });
     addTo(tg.villages.get(r.villageId)!.tally, r.status, r.dues);
 
     const type = r.vehicleType || "No vehicle type";
@@ -195,7 +196,7 @@ export const getDailyTransport = async (query: Record<string, unknown>) => {
     if (r.vehicleId) tyg.vehicleIds.add(r.vehicleId);
     addTo(tyg.tally, r.status, r.dues);
 
-    if (!villageFlat.has(r.villageId)) villageFlat.set(r.villageId, { id: r.villageId, name: r.villageName, routeName: r.routeName, vehicleNo: r.vehicleNo, tally: emptyTally() });
+    if (!villageFlat.has(r.villageId)) villageFlat.set(r.villageId, { id: r.villageId, name: r.groupName, routeName: r.routeName, vehicleNo: r.vehicleNo, tally: emptyTally() });
     addTo(villageFlat.get(r.villageId)!.tally, r.status, r.dues);
 
     if (!classFlat.has(r.classSectionId)) classFlat.set(r.classSectionId, { id: r.classSectionId, className: r.className, section: r.section, marked: r.classMarked, tally: emptyTally() });
@@ -229,7 +230,8 @@ export const getDailyTransport = async (query: Record<string, unknown>) => {
 
   // Data to fix: villages with students but no trip; trips with no vehicle; students on a route
   // with no running village assignment (they aren't billed for transport).
-  const villagesWithoutTrip = [...villageFlat.values()].filter((v) => !villageById.get(v.id)?.routeId).map((v) => ({ id: v.id, name: v.name, students: v.tally.students }));
+  // Others entries have no trip of their own: those students ride the trip set on their record.
+  const villagesWithoutTrip = [...villageFlat.values()].filter((v) => !villageById.get(v.id)?.routeId && !villageById.get(v.id)?.isOther).map((v) => ({ id: v.id, name: v.name, students: v.tally.students }));
   const tripsWithoutVehicle = routes.filter((r) => r.isActive && !r.vehicleId).map((r) => ({ id: r.id, routeName: r.routeName }));
   const routeOnly = await prisma.student.findMany({
     where: { isActive: true, transportRouteId: { not: null }, id: { notIn: studentIds.length ? studentIds : [0] } },
@@ -269,7 +271,7 @@ export const getDailyTransport = async (query: Record<string, unknown>) => {
       vehicleTypes: typesInUse,
       vehicles: vehicles.map((v) => ({ id: v.id, vehicleNo: v.vehicleNo, vehicleType: v.vehicleType })),
       routes: routes.map((r) => ({ id: r.id, routeName: r.routeName, vehicleId: r.vehicleId, tripNo: r.tripNo })),
-      villages: [...new Map(rows.map((r) => [r.villageId, { id: r.villageId, name: r.villageName }])).values()].sort((a, b) => a.name.localeCompare(b.name)),
+      villages: [...new Map(rows.map((r) => [r.villageId, { id: r.villageId, name: r.groupName }])).values()].sort((a, b) => a.name.localeCompare(b.name)),
       classes: classOptions,
     },
   };

@@ -23,6 +23,8 @@ const TeacherEditStudentModal = ({ studentId, onClose }: { studentId: number; on
   useEffect(() => {
     if (data) {
       const v = asStrings(data.values);
+      // "villageId|routeId|own place name" (the name is for a zone's Other place entry)
+      if (data.transport) v.transport = `${data.transport.villageId ?? ""}|${data.transport.routeId ?? ""}|${data.transport.otherPlace ?? ""}`;
       setForm(v);
       setInitial(v);
     }
@@ -34,8 +36,13 @@ const TeacherEditStudentModal = ({ studentId, onClose }: { studentId: number; on
 
   const onSave = async () => {
     if (!form || !changed.length) return onClose();
-    const body: Record<string, string | number | null> = {};
-    for (const k of changed) body[k] = k === "houseId" ? (form[k] ? Number(form[k]) : null) : form[k] || null;
+    const body: Record<string, unknown> = {};
+    for (const k of changed) {
+      if (k === "transport") {
+        const [villageId, routeId, ...place] = form[k].split("|");
+        body[k] = { villageId: villageId ? Number(villageId) : null, routeId: villageId && routeId ? Number(routeId) : null, otherPlace: place.join("|").trim() || null };
+      } else body[k] = k === "houseId" ? (form[k] ? Number(form[k]) : null) : form[k] || null;
+    }
     try {
       const res = await save({ id: studentId, ...body }).unwrap();
       toast.success(res.message ?? "Saved");
@@ -54,7 +61,7 @@ const TeacherEditStudentModal = ({ studentId, onClose }: { studentId: number; on
       ) : (
         <>
           <p style={{ margin: "0 0 0.8rem", fontSize: "0.86rem", color: "var(--erp-text-muted)" }}>
-            {data.student.classSection} · Roll {data.student.rollNo || "—"} · Reg no {data.student.admissionNo}. Only the details the office allowed you are shown. For the whole class at once (and roll no, transport, old dues), use Class details. Your changes are saved with your name.
+            {data.student.classSection} · Roll {data.student.rollNo || "—"} · Reg no {data.student.admissionNo}. Only the details the office allowed you are shown. For the whole class at once (and roll no, old dues), use Class details. Your changes are saved with your name.
           </p>
           {["name", "dob", "gender", "bloodGroup", "category", "nationality", "houseId"].some(has) && <FormSection title="Personal">
             <FormGrid>
@@ -79,6 +86,45 @@ const TeacherEditStudentModal = ({ studentId, onClose }: { studentId: number; on
               {has("admissionDate") && <Input label="Admission date" type="date" value={form.admissionDate} onChange={set("admissionDate")} />}
             </FormGrid>
           </FormSection>}
+          {data.transport && (() => {
+            const t = data.transport;
+            const [villageId = "", routeId = "", ...place] = (form.transport ?? "||").split("|");
+            const otherPlace = place.join("|");
+            const isOther = !!t.villages.find((v) => String(v.id) === villageId)?.isOther;
+            const setT = (vid: string, rid: string, p = otherPlace) =>
+              setForm((f) => (f ? { ...f, transport: `${vid}|${vid ? rid : ""}|${vid ? p.replace(/\|/g, " ") : ""}` } : f));
+            return (
+              <FormSection title="Transport">
+                <FormGrid>
+                  <Select
+                    label="Village"
+                    value={villageId}
+                    disabled={t.locked}
+                    onChange={(e) => setT(e.target.value, routeId)}
+                    options={[{ label: "Not on transport", value: "" }, ...t.villages.map((v) => ({ label: v.isOther ? v.name : `${v.name} (₹${v.monthlyFee})`, value: String(v.id) }))]}
+                  />
+                  {isOther && (
+                    <Input
+                      label="Name of the student's place *"
+                      value={otherPlace}
+                      onChange={(e) => setT(villageId, routeId, e.target.value)}
+                      placeholder="e.g. Rampur Tola"
+                    />
+                  )}
+                  <Select
+                    label="Vehicle trip"
+                    value={routeId}
+                    disabled={!villageId}
+                    onChange={(e) => setT(villageId, e.target.value)}
+                    options={[{ label: "Choose a trip", value: "" }, ...t.routes.map((r) => ({ label: r.name, value: String(r.id) }))]}
+                  />
+                </FormGrid>
+                <p style={{ margin: "0.4rem 0 0", fontSize: "0.82rem", color: "var(--erp-text-muted)" }}>
+                  {t.locked ? "Transport has been billed already, so the village can't be changed here. Ask the office." : isOther ? "The place isn't on the list: the zone's fee is billed and the place name is kept." : "Choose from the lists. If the place isn't listed, pick Other place for the zone with the same fee."}
+                </p>
+              </FormSection>
+            );
+          })()}
           {(has("aadharNumber") || has("apaarId")) && <FormSection title="Government IDs">
             <FormGrid>
               {has("aadharNumber") && <Input

@@ -6,6 +6,7 @@ const STAFF_TITLES: Record<string, string> = {
   TEACHER: "Teacher",
   PRINCIPAL: "Principal",
   VICE_PRINCIPAL: "Vice Principal",
+  ACADEMIC_HEAD: "Academic Head",
   COORDINATOR: "Coordinator",
   GUARD: "Security Guard",
   DRIVER: "Driver",

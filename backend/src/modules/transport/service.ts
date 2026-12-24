@@ -75,6 +75,7 @@ export const setRouteVillages = async (id: number, villageIds: unknown) => {
   const ids = [...new Set(villageIds.map(Number))];
   if (!(await prisma.transportRoute.findUnique({ where: { id } }))) throw httpError(404, "Route not found");
   if (ids.length && (await prisma.transportVillage.count({ where: { id: { in: ids } } })) !== ids.length) throw httpError(400, "Some of those locations don't exist");
+  if (ids.length && (await prisma.transportVillage.count({ where: { id: { in: ids }, isOther: true } }))) throw httpError(400, "A zone's Others entry can't be a stop: those students ride the trip set on their own record");
   await prisma.$transaction([
     prisma.transportVillage.updateMany({ where: { routeId: id, id: { notIn: ids.length ? ids : [0] } }, data: { routeId: null, stopOrder: null } }),
     ...ids.map((vid, i) => prisma.transportVillage.update({ where: { id: vid }, data: { routeId: id, stopOrder: i + 1 } })),

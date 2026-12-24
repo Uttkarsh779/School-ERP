@@ -68,7 +68,7 @@ export interface ClassSheet {
   duesBilledOn?: string | null;
   options: {
     houses: Array<{ id: number; name: string }>;
-    villages: Array<{ id: number; name: string; monthlyFee: number }>;
+    villages: Array<{ id: number; name: string; monthlyFee: number; isOther?: boolean; zoneNumber?: number | null }>;
     routes: Array<{ id: number; name: string }>;
   } | null;
   rows: ClassSheetRow[];
@@ -88,6 +88,15 @@ export interface TeacherEditForm {
   values: Record<string, string | number | null>;
   idsOnFile: { aadharNumber: string | null; apaarId: string | null };
   houses: Array<{ id: number; name: string; color: string | null }>;
+  // Present when the office ticked Transport for this teacher.
+  transport: {
+    villageId: number | null;
+    otherPlace: string | null;
+    routeId: number | null;
+    locked: boolean; // already billed: the office changes the village
+    villages: Array<{ id: number; name: string; monthlyFee: number; isOther?: boolean; zoneNumber?: number | null }>;
+    routes: Array<{ id: number; name: string }>;
+  } | null;
 }
 
 export interface EditLogEntry {
@@ -194,7 +203,7 @@ export const studentEditApi = erpApi.injectEndpoints({
       query: (body) => ({ url: "teaching/class-sheet", method: "PUT", body }),
       invalidatesTags: ["Student"],
     }),
-    teacherUpdateStudent: builder.mutation<{ message?: string; data: { changed: string[] } }, { id: number } & Record<string, string | number | null>>({
+    teacherUpdateStudent: builder.mutation<{ message?: string; data: { changes: number } }, { id: number } & Record<string, unknown>>({
       query: ({ id, ...body }) => ({ url: `teaching/students/${id}`, method: "PATCH", body }),
       invalidatesTags: ["Student"],
     }),

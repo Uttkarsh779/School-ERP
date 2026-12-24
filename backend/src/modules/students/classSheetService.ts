@@ -1,5 +1,6 @@
 import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
+import { cleanOtherPlace, placeName, villageOptions } from "../transport/transportZoneService";
 import { findStaffByUserId } from "../staff/service";
 import { syncCurrentEnrollment } from "../sessions/enrollmentService";
 import { createAuditLog } from "../fees/ledgerService";
@@ -84,7 +85,7 @@ export const getClassSheet = async (userId: number, classSectionId: number) => {
   const ids = students.map((s: any) => s.id);
   const [houses, villages, routes, billed, dues, period] = await Promise.all([
     prisma.house.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
-    fields.includes("transport") ? prisma.transportVillage.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, monthlyFee: true } }) : [],
+    fields.includes("transport") ? villageOptions() : [],
     fields.includes("transport") ? prisma.transportRoute.findMany({ orderBy: { routeName: "asc" }, select: { id: true, routeName: true } }) : [],
     fields.includes("transport") ? transportBilled(ids) : new Set<number>(),
     fields.includes("previousDues") ? previousDuesFor(ids) : new Map(),
@@ -97,7 +98,7 @@ export const getClassSheet = async (userId: number, classSectionId: number) => {
     duesBilledOn: period?.label ?? null,
     options: {
       houses,
-      villages: villages.map((v: any) => ({ id: v.id, name: v.name, monthlyFee: Number(v.monthlyFee) })),
+      villages,
       routes: routes.map((r: any) => ({ id: r.id, name: r.routeName })),
     },
     rows: students.map((s: any) => {
@@ -105,7 +106,7 @@ export const getClassSheet = async (userId: number, classSectionId: number) => {
       for (const f of fields) {
         if (f === "transport") {
           const a = s.transportAssignments[0];
-          values.transport = { villageId: a?.village?.id ?? null, routeId: s.transportRouteId ?? null };
+          values.transport = { villageId: a?.village?.id ?? null, otherPlace: a?.otherPlace ?? null, routeId: s.transportRouteId ?? null };
         } else if (f === "previousDues") {
           values.previousDues = (dues as Map<number, any>).get(s.id)?.amount ?? 0;
         } else values[f] = DATE_FIELDS.has(f) ? ymd(s[f]) : s[f] ?? null;
@@ -150,7 +151,7 @@ export const saveClassSheet = async (actor: Actor, classSectionId: number, body:
   const errors: Record<number, string[]> = {};
   const fail = (id: number, msg: string) => (errors[id] ??= []).push(msg);
 
-  type Plan = { s: any; values: Record<string, any>; changes: Record<string, { old: unknown; new: unknown }>; transport?: { villageId: number | null; routeId: number | null }; dues?: number };
+  type Plan = { s: any; values: Record<string, any>; changes: Record<string, { old: unknown; new: unknown }>; transport?: { villageId: number | null; otherPlace: string | null; routeId: number | null }; dues?: number };
   const plans: Plan[] = [];
   const idSeen = new Map<string, number>(); // "aadharNumber:1234…" -> student id, within this save
 
@@ -185,15 +186,25 @@ export const saveClassSheet = async (actor: Actor, classSectionId: number, body:
       const villageId = t.villageId ? Number(t.villageId) : null;
       const routeId = villageId && t.routeId ? Number(t.routeId) : null;
       const current = { villageId: s.transportAssignments[0]?.village?.id ?? null, routeId: s.transportRouteId ?? null };
+      const village: any = villageId ? villageById.get(villageId) : null;
+      let otherPlace: string | null = null;
+      let placeOk = true;
+      try {
+        otherPlace = await cleanOtherPlace(village, t.otherPlace);
+      } catch (e: any) {
+        placeOk = false;
+        fail(s.id, e.message);
+      }
       const villageChanged = villageId !== current.villageId;
-      if (villageChanged || routeId !== current.routeId) {
-        if (villageId && !villageById.has(villageId)) fail(s.id, "Choose a village from the list");
+      const placeChanged = villageChanged || (otherPlace ?? null) !== (s.transportAssignments[0]?.otherPlace ?? null);
+      if (placeOk && (placeChanged || routeId !== current.routeId)) {
+        if (villageId && !village) fail(s.id, "Choose a village from the list");
         else if (routeId && !routeById.has(routeId)) fail(s.id, "Choose a trip from the list");
         else if (villageChanged && billed.has(s.id)) fail(s.id, "Transport has already been billed for this student, so the village can't be changed here. Ask the office.");
         else {
-          plan.transport = { villageId, routeId };
-          const oldV = s.transportAssignments[0]?.village?.name, oldR = s.transportRoute?.routeName;
-          const newV = villageId ? (villageById.get(villageId) as any).name : null, newR = routeId ? (routeById.get(routeId) as any).routeName : null;
+          plan.transport = { villageId, otherPlace, routeId };
+          const oldV = placeName(s.transportAssignments[0]), oldR = s.transportRoute?.routeName;
+          const newV = villageId ? otherPlace || village.name : null, newR = routeId ? (routeById.get(routeId) as any).routeName : null;
           plan.changes.transport = { old: transportLabel(oldV, oldR), new: transportLabel(newV, newR) };
         }
       }
@@ -258,7 +269,7 @@ export const saveClassSheet = async (actor: Actor, classSectionId: number, body:
           if (p.values.rollNo !== undefined) await syncCurrentEnrollment(tx, s.id);
         }
         if (p.transport) {
-          const { villageId, routeId } = p.transport;
+          const { villageId, otherPlace, routeId } = p.transport;
           const active = s.transportAssignments;
           if (!villageId) {
             // Not billed (checked above): the record was wrong, so it goes.
@@ -266,11 +277,14 @@ export const saveClassSheet = async (actor: Actor, classSectionId: number, body:
           } else if (active.length) {
             if (active[0].village.id !== villageId) {
               const v: any = villageById.get(villageId);
-              await tx.studentTransportAssignment.update({ where: { id: active[0].id }, data: { villageId, monthlyFee: v.monthlyFee } });
+              await tx.studentTransportAssignment.update({ where: { id: active[0].id }, data: { villageId, otherPlace, monthlyFee: v.monthlyFee } });
+            } else if ((active[0].otherPlace ?? null) !== otherPlace) {
+              // Same zone's Others entry, only the place name is corrected (the fee doesn't change).
+              await tx.studentTransportAssignment.update({ where: { id: active[0].id }, data: { otherPlace } });
             }
           } else {
             const v: any = villageById.get(villageId);
-            await tx.studentTransportAssignment.create({ data: { studentId: s.id, villageId, monthlyFee: v.monthlyFee, startDate: transportStart, status: "ACTIVE", policy: "FULL_MONTH" } });
+            await tx.studentTransportAssignment.create({ data: { studentId: s.id, villageId, otherPlace, monthlyFee: v.monthlyFee, startDate: transportStart, status: "ACTIVE", policy: "FULL_MONTH" } });
           }
           await tx.student.update({ where: { id: s.id }, data: { transportRouteId: routeId } });
         }
@@ -295,4 +309,44 @@ export const saveClassSheet = async (actor: Actor, classSectionId: number, body:
 
   const changes = plans.reduce((t, p) => t + Object.keys(p.changes).length, 0);
   return { saved: true as const, changedStudents: plans.length, changes, message: `Saved ${changes} change${changes === 1 ? "" : "s"} for ${plans.length} student${plans.length === 1 ? "" : "s"}` };
+};
+
+// ---------- Transport on the one-student Edit form ----------
+// The same rules as the sheet (dropdowns from the village and trip lists; locked once billed),
+// for a class teacher whose ticked details include transport.
+
+export const studentTransportForm = async (userId: number, studentId: number) => {
+  const student = await prisma.student.findUnique({ where: { id: studentId }, select: { classSectionId: true } });
+  if (!student) throw httpError(404, "Student not found");
+  const { state, fields } = await sheetAccess(userId, student.classSectionId);
+  if (state !== "ON" || !fields.includes("transport")) return null;
+  const [s, villages, routes, billed] = await Promise.all([
+    prisma.student.findUniqueOrThrow({
+      where: { id: studentId },
+      include: { transportAssignments: { where: { status: "ACTIVE" }, select: { villageId: true, otherPlace: true }, orderBy: { startDate: "desc" } } },
+    }),
+    villageOptions(),
+    prisma.transportRoute.findMany({ orderBy: { routeName: "asc" }, select: { id: true, routeName: true } }),
+    transportBilled([studentId]),
+  ]);
+  return {
+    villageId: (s as any).transportAssignments[0]?.villageId ?? null,
+    otherPlace: (s as any).transportAssignments[0]?.otherPlace ?? null,
+    routeId: s.transportRouteId ?? null,
+    locked: billed.has(studentId),
+    villages,
+    routes: routes.map((r: any) => ({ id: r.id, name: r.routeName })),
+  };
+};
+
+// Saves the one-student form when it includes transport: through the sheet's checks, so it's
+// all or nothing, and logged the same way. Returns the number of changes.
+export const saveStudentDetails = async (actor: Actor, studentId: number, values: Record<string, unknown>) => {
+  const student = await prisma.student.findUnique({ where: { id: studentId }, select: { classSectionId: true } });
+  if (!student) throw httpError(404, "Student not found");
+  const { fields } = await sheetAccess(actor.id, student.classSectionId);
+  if (!fields.includes("transport")) throw httpError(403, "Changing transport isn't allowed for you. Please contact the school office.");
+  const r = await saveClassSheet(actor, student.classSectionId, { rows: [{ id: studentId, values }] });
+  if (!r.saved) throw httpError(400, Object.values(r.errors).flat().join(" ") || r.message);
+  return r.changes;
 };

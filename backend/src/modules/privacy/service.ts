@@ -1,6 +1,7 @@
 import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
 import { createAuditLog } from "../fees/ledgerService";
+import { placeName } from "../transport/transportZoneService";
 
 // Privacy under India's Digital Personal Data Protection Act: the notice families agree to,
 // parental consent per student (online on the student login, or a signed paper form recorded
@@ -210,7 +211,7 @@ export const getMyData = async (userId: number) => {
       previousSchool: s.previousSchool,
       loginEmail: s.user?.email?.endsWith(".local") ? null : s.user?.email ?? null,
       photoOnFile: !!s.photoUrl,
-      transport: s.transportAssignments[0]?.village?.name ?? null,
+      transport: placeName(s.transportAssignments[0]),
     },
     records: { attendanceDays, examResults, payments, certificates },
     consents: consents.map((c) => ({ givenBy: c.givenBy, relationship: c.relationship, method: c.method, noticeVersion: c.noticeVersion, givenAt: c.givenAt, withdrawnAt: c.withdrawnAt })),

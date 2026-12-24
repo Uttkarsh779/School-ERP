@@ -2,6 +2,7 @@ import { prisma } from "../../config/prisma";
 import { getStudentDueSummary } from "../fees/feeChargeService";
 import { getExamAnalysis } from "../exams/analysisService";
 import { percentage } from "../attendance/reportService";
+import { placeName } from "../transport/transportZoneService";
 
 // Complete history of one student for the admin "360°" view: academic (class per session),
 // attendance by session and month, every exam result with rank, the full fee record
@@ -252,7 +253,7 @@ export const getStudentHistory = async (studentId: number) => {
     fees,
     transport: (transport as any[]).map((t) => ({
       id: t.id,
-      villageName: t.village?.name ?? null,
+      villageName: placeName(t),
       monthlyFee: t.monthlyFee === null ? null : num(t.monthlyFee),
       startDate: t.startDate,
       endDate: t.endDate,

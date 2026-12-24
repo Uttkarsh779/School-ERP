@@ -3,6 +3,7 @@ import { httpError } from "../../utils/httpError";
 import { classRank } from "../sessions/rolloverService";
 import { periodCodeFor } from "./billingService";
 import { loadRules, num, withLateFees } from "./lateFeeService";
+import { placeName } from "../transport/transportZoneService";
 
 // Demand bills: what each student owes for one month, printed class-wise (3 to an A4 page).
 //   current   = this month's charges (each fee head, after concessions) minus anything already paid on them
@@ -170,7 +171,7 @@ export const getDemandBills = async (query: { sessionId?: unknown; month?: unkno
 
     const invoice = invoiceBy.get(s.id);
     const due = invoice?.dueDate ?? current.reduce((d: Date | null, c: any) => (!d || c.dueDate < d ? c.dueDate : d), null) ?? defaultDue;
-    const village = s.transportAssignments?.[0]?.village?.name ?? null;
+    const village = placeName(s.transportAssignments?.[0]);
 
     bills.push({
       studentId: s.id,

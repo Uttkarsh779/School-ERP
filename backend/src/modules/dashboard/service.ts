@@ -16,7 +16,7 @@ export const getAdminCounts = async () => {
     prisma.student.count({ where: { isActive: true } }),
     prisma.staff.count({ where: { user: { isActive: true } } }),
     prisma.classSection.count(),
-    prisma.transportVillage.count({ where: { isActive: true } }),
+    prisma.transportVillage.count({ where: { isActive: true, isOther: false } }),
     prisma.studentTransportAssignment.count({ where: { status: "ACTIVE" } }),
     getFeeOverview(),
     getAdminOperationalOverview(),

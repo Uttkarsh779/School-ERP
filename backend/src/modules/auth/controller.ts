@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { Role } from "../../generated/prisma/enums";
 import { hashPassword, comparePassword } from "../../utils/password";
-import { createUser, findUserByEmail } from "./service";
+import { createUser, findStaffUserByMobile, findUserByEmail } from "./service";
 import { prisma } from "../../config/prisma";
 import { getStudentByAdmissionNo } from "../students/service";
 import { MAX_SUPER_ADMINS } from "../staff/service";
@@ -58,7 +58,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
     const { email: identifier, password, loginMode } = req.body;
 
     if (!identifier || !password) {
-      res.status(400).json({ success: false, message: "Email/admission number and password are required" });
+      res.status(400).json({ success: false, message: "Email, mobile number or admission number and password are required" });
       return;
     }
 
@@ -67,6 +67,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
       const student = await getStudentByAdmissionNo(identifier);
       user = student?.user ?? null;
     }
+    if (!user && loginMode !== "family") user = (await findStaffUserByMobile(identifier))?.user ?? null;
 
     if (!user || !user.isActive) {
       res.status(401).json({ success: false, message: "Invalid credentials" });

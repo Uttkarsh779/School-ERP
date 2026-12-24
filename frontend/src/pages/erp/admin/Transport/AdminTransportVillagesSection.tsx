@@ -18,6 +18,7 @@ import {
 } from "../../../../store/api/transport.api";
 import { useCan } from "../../../../store/permissions";
 import EndTransportModal from "../Students/EndTransportModal";
+import { TransportZonesCard } from "./TransportZonesCard";
 
 const getErrorMessage = (err: unknown, fallback: string): string =>
   (err && typeof err === "object" && "data" in err ? (err as { data?: { message?: string } }).data?.message : undefined) || fallback;
@@ -32,7 +33,9 @@ export const AdminTransportVillagesSection = () => {
   const { data: studentsList } = useGetStudentsQuery();
   const { data: villagesData, isLoading: loadingVillages, isError: villagesError, refetch: refetchVillages } = useGetVillagesQuery({ includeInactive: true });
   const { data: assignmentsData, isLoading: loadingAssignments, isError: assignmentsError, refetch: refetchAssignments } = useGetTransportAssignmentsQuery();
-  const villages = villagesData ?? [];
+  const allVillages = villagesData ?? [];
+  // Listed places; each zone's "Others" entry is shown in the Zones card and the assign dropdown.
+  const villages = allVillages.filter((v) => !v.isOther);
   const assignments = assignmentsData ?? [];
   const [createVillage, { isLoading: isCreating }] = useCreateVillageMutation();
   const [updateFee, { isLoading: isUpdatingFee }] = useUpdateVillageFeeMutation();
@@ -63,6 +66,7 @@ export const AdminTransportVillagesSection = () => {
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignStudentId, setAssignStudentId] = useState("");
   const [assignVillageId, setAssignVillageId] = useState("");
+  const [assignOtherPlace, setAssignOtherPlace] = useState("");
   const [assignStartDate, setAssignStartDate] = useState(todayIst());
   const [assignPolicy, setAssignPolicy] = useState<"FULL_MONTH" | "PRORATED" | "NEXT_PERIOD">("FULL_MONTH");
 
@@ -136,15 +140,25 @@ export const AdminTransportVillagesSection = () => {
     }
   };
 
+  const assignIsOther = !!allVillages.find((v) => String(v.id) === assignVillageId)?.isOther;
+  const placeOf = (a: TransportAssignment) => a.otherPlace || a.village?.name || "";
+
   const handleAssignTransport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignStudentId || !assignVillageId) return;
     try {
-      await assignVillage({ studentId: Number(assignStudentId), villageId: Number(assignVillageId), startDate: assignStartDate, policy: assignPolicy }).unwrap();
+      await assignVillage({
+        studentId: Number(assignStudentId),
+        villageId: Number(assignVillageId),
+        startDate: assignStartDate,
+        policy: assignPolicy,
+        ...(assignIsOther ? { otherPlace: assignOtherPlace } : {}),
+      }).unwrap();
       toast.success("Student transport assigned");
       setShowAssignModal(false);
       setAssignStudentId("");
       setAssignVillageId("");
+      setAssignOtherPlace("");
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to assign transport"));
     }
@@ -162,7 +176,7 @@ export const AdminTransportVillagesSection = () => {
     if (!q) return true;
     const nameMatch = a.student?.name?.toLowerCase().includes(q);
     const admMatch = a.student?.admissionNo?.toLowerCase().includes(q);
-    const villageMatch = a.village?.name?.toLowerCase().includes(q);
+    const villageMatch = placeOf(a).toLowerCase().includes(q) || a.village?.name?.toLowerCase().includes(q);
     const classMatch = `${a.student?.classSection?.className || ""} - ${a.student?.classSection?.section || ""}`
       .toLowerCase()
       .includes(q);
@@ -236,6 +250,8 @@ export const AdminTransportVillagesSection = () => {
         </div>
       </div>
 
+      <TransportZonesCard villages={allVillages} canManage={canManageLocations} />
+
       {/* Locations Table */}
       <Card title="Transport Locations Master List">
         <div style={{ marginBottom: "1rem", maxWidth: "320px" }}>
@@ -262,6 +278,12 @@ export const AdminTransportVillagesSection = () => {
               key: "monthlyFee",
               label: "Monthly Fee",
               render: (row: TransportVillage) => `₹${Number(row.monthlyFee).toLocaleString("en-IN")}`,
+            },
+            {
+              key: "zone",
+              label: "Zone",
+              render: (row: TransportVillage) => (row.zone ? `Zone ${row.zone.number}` : "—"),
+              sortValue: (row: TransportVillage) => row.zone?.number ?? 999,
             },
             {
               key: "feeHistory",
@@ -344,7 +366,18 @@ export const AdminTransportVillagesSection = () => {
               render: (row: TransportAssignment) =>
                 `${row.student.classSection.className} - ${row.student.classSection.section}`,
             },
-            { key: "village", label: "Location", render: (row: TransportAssignment) => row.village.name },
+            {
+              key: "village",
+              label: "Location",
+              render: (row: TransportAssignment) =>
+                row.otherPlace ? (
+                  <span>
+                    {row.otherPlace} <span style={{ color: "var(--erp-text-muted)", fontSize: "0.8rem" }}>({row.village.name})</span>
+                  </span>
+                ) : (
+                  row.village.name
+                ),
+            },
             {
               key: "monthlyFee",
               label: "Monthly Rate",
@@ -398,6 +431,12 @@ export const AdminTransportVillagesSection = () => {
               value={newVillageFee}
               onChange={(e) => setNewVillageFee(e.target.value)}
               placeholder="e.g. 1200"
+              hint={(() => {
+                const fee = Number(newVillageFee);
+                if (!newVillageFee || !Number.isFinite(fee)) return "It joins the zone with the same fee.";
+                const z = allVillages.find((v) => !v.isOther && v.zone && Number(v.zone.monthlyFee) === fee)?.zone;
+                return z ? `It joins Zone ${z.number}.` : "No zone has this fee yet, so a new zone is made.";
+              })()}
             />
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.5rem" }}>
               <Button variant="outline" type="button" onClick={() => setShowAddVillage(false)}>
@@ -502,9 +541,25 @@ export const AdminTransportVillagesSection = () => {
               required
               value={assignVillageId}
               onChange={(e) => setAssignVillageId(e.target.value)}
-              options={villages.filter((v) => v.isActive).map((v) => ({ label: `${v.name} (₹${v.monthlyFee}/mo)`, value: String(v.id) }))}
+              options={[
+                ...villages.filter((v) => v.isActive).map((v) => ({ label: `${v.name} (₹${v.monthlyFee}/mo)`, value: String(v.id) })),
+                ...allVillages
+                  .filter((v) => v.isOther && v.isActive)
+                  .sort((a, b) => (a.zone?.number ?? 0) - (b.zone?.number ?? 0))
+                  .map((v) => ({ label: `Other place — Zone ${v.zone?.number} (₹${v.monthlyFee}/mo)`, value: String(v.id) })),
+              ]}
               placeholder="Select a location..."
             />
+            {assignIsOther && (
+              <Input
+                label="Name of the student's place *"
+                required
+                value={assignOtherPlace}
+                onChange={(e) => setAssignOtherPlace(e.target.value)}
+                placeholder="e.g. Rampur Tola"
+                hint="Use this only when the place isn't on the list. The zone's fee is billed; bills and lists show this name."
+              />
+            )}
             <Input
               label="Start Date *"
               type="date"
@@ -526,7 +581,7 @@ export const AdminTransportVillagesSection = () => {
               <Button variant="outline" type="button" onClick={() => setShowAssignModal(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" type="submit" isLoading={isAssigning} disabled={!assignStudentId || !assignVillageId}>
+              <Button variant="primary" type="submit" isLoading={isAssigning} disabled={!assignStudentId || !assignVillageId || (assignIsOther && assignOtherPlace.trim().length < 2)}>
                 Confirm Transport Assignment
               </Button>
             </div>
@@ -535,7 +590,7 @@ export const AdminTransportVillagesSection = () => {
       )}
 
       {endingFor && (
-        <EndTransportModal studentId={endingFor.studentId} studentName={endingFor.student.name} currentLabel={endingFor.village.name} onClose={() => setEndingFor(null)} />
+        <EndTransportModal studentId={endingFor.studentId} studentName={endingFor.student.name} currentLabel={placeOf(endingFor)} onClose={() => setEndingFor(null)} />
       )}
 
       {/* Delete Location Confirmation Dialog */}

@@ -62,7 +62,7 @@ export const getDay = async (dateRaw: unknown, extraRaw?: unknown) => {
   for (const id of extra) if (!away.has(id)) away.set(id, STATUS_LABEL[marks.find((m) => m.staffId === id)?.status ?? ""] ?? "Added by hand");
 
   const teachingIds = new Set(slots.map((s) => s.staffId).filter(Boolean) as number[]);
-  const teachers = teachersRaw.filter((t) => teachingIds.has(t.id) || ["TEACHER", "COORDINATOR", "VICE_PRINCIPAL", "PRINCIPAL"].includes(t.staffCategory));
+  const teachers = teachersRaw.filter((t) => teachingIds.has(t.id) || ["TEACHER", "COORDINATOR", "ACADEMIC_HEAD", "VICE_PRINCIPAL", "PRINCIPAL"].includes(t.staffCategory));
   const nameOf = new Map<number, string>(teachersRaw.map((t) => [t.id, t.user?.name ?? "—"]));
   const coveredThisMonth = new Map<number, number>(monthSubs.map((m) => [m.substituteStaffId, m._count._all]));
   const periodsToday = new Map<number, number>();

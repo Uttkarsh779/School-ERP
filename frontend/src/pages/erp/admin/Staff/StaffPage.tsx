@@ -47,6 +47,7 @@ const TEACHING_ROLES = [
   { value: "PRINCIPAL", label: "Principal" },
   { value: "VICE_PRINCIPAL", label: "Vice Principal" },
   { value: "COORDINATOR", label: "Coordinator" },
+  { value: "ACADEMIC_HEAD", label: "Academic Head" },
 ];
 
 const NON_TEACHING_ROLES = [
@@ -68,6 +69,7 @@ const ACCOUNT_REQUIRED_ROLES = [
   "PRINCIPAL",
   "VICE_PRINCIPAL",
   "COORDINATOR",
+  "ACADEMIC_HEAD",
   "ADMIN_STAFF",
   "OFFICE_STAFF",
   "ACCOUNTANT",
@@ -106,7 +108,7 @@ const isAccountRequiredRole = (role?: string) => {
 const getRoleDetails = (category?: string | null) => {
   const cat = category?.toUpperCase() || "TEACHER";
   const found = ALL_ROLES.find((r) => r.value === cat);
-  const isTeaching = ["TEACHER", "PRINCIPAL", "VICE_PRINCIPAL", "COORDINATOR"].includes(cat);
+  const isTeaching = ["TEACHER", "PRINCIPAL", "VICE_PRINCIPAL", "COORDINATOR", "ACADEMIC_HEAD"].includes(cat);
   return {
     value: cat,
     label: found ? found.label : cat.replace("_", " "),

@@ -143,7 +143,7 @@ const RoutesSection = () => {
   };
 
   const villageById = new Map((villages ?? []).map((v) => [v.id, v]));
-  const available = (villages ?? [])
+  const available = (villages ?? []).filter((v) => !v.isOther)
     .filter((v) => !picked.includes(v.id))
     .filter((v) => !search.trim() || v.name.toLowerCase().includes(search.trim().toLowerCase()));
 
