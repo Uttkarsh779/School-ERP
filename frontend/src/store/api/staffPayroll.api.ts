@@ -25,6 +25,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   TEACHER: "Teacher",
   PRINCIPAL: "Principal",
   VICE_PRINCIPAL: "Vice Principal",
+  ACADEMIC_HEAD: "Academic Head",
   COORDINATOR: "Coordinator",
   GUARD: "Guard",
   DRIVER: "Driver",

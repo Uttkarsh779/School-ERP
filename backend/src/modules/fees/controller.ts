@@ -12,6 +12,7 @@ import * as collectionEngineService from "./collectionEngineService";
 import * as multiMonthPaymentService from "./multiMonthPaymentService";
 import * as overviewService from "./overviewService";
 import * as transportVillageService from "../transport/transportVillageService";
+import * as transportZoneService from "../transport/transportZoneService";
 import { prisma } from "../../config/prisma";
 import { FeeMode, LateFeeType, PaymentStatus } from "../../generated/prisma/enums";
 import { parseSlabs, receiptNumberFor } from "./lateFeeService";
@@ -674,6 +675,23 @@ export const patchTransportVillageName = async (req: CustomRequest, res: Respons
   res.json({ success: true, message: "Location renamed", data: village });
 };
 
+export const getTransportZones = async (_req: CustomRequest, res: Response) => {
+  res.json({ success: true, data: await transportZoneService.listZones() });
+};
+
+export const getTransportPlaceOptions = async (_req: CustomRequest, res: Response) => {
+  res.json({ success: true, data: await transportZoneService.villageOptions() });
+};
+
+export const postTransportFeeChangePreview = async (req: CustomRequest, res: Response) => {
+  res.json({ success: true, data: await transportZoneService.previewFeeChange(req.body) });
+};
+
+export const postTransportFeeChange = async (req: CustomRequest, res: Response) => {
+  const result = await transportZoneService.applyFeeChange(req.body);
+  res.json({ success: true, message: result.message, data: result });
+};
+
 export const patchTransportVillageStatus = async (req: CustomRequest, res: Response) => {
   const villageId = Number(req.params.id);
   const { isActive } = req.body;
@@ -688,13 +706,14 @@ export const getTransportAssignments = async (req: CustomRequest, res: Response)
 };
 
 export const postAssignTransport = async (req: CustomRequest, res: Response) => {
-  const { studentId, villageId, startDate, endDate, policy } = req.body;
+  const { studentId, villageId, startDate, endDate, policy, otherPlace } = req.body;
   const assignment = await transportVillageService.assignStudentTransport({
     studentId: Number(studentId),
     villageId: Number(villageId),
     startDate: new Date(startDate),
     endDate: endDate ? new Date(endDate) : undefined,
     policy,
+    otherPlace,
   });
   res.json({ success: true, data: assignment });
 };

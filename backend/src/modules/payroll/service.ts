@@ -41,7 +41,7 @@ const bool = (v: unknown, label: string) => {
   return v;
 };
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const STAFF_CATEGORIES = ["TEACHER", "PRINCIPAL", "VICE_PRINCIPAL", "COORDINATOR", "GUARD", "DRIVER", "CLEANING_STAFF", "HOUSEKEEPING_STAFF", "SECURITY_STAFF", "OFFICE_STAFF", "ADMIN_STAFF", "ACCOUNTANT", "SUPPORT_STAFF", "OTHER"];
+const STAFF_CATEGORIES = ["TEACHER", "PRINCIPAL", "VICE_PRINCIPAL", "COORDINATOR", "ACADEMIC_HEAD", "GUARD", "DRIVER", "CLEANING_STAFF", "HOUSEKEEPING_STAFF", "SECURITY_STAFF", "OFFICE_STAFF", "ADMIN_STAFF", "ACCOUNTANT", "SUPPORT_STAFF", "OTHER"];
 
 // ---------------------------------------------------------------------------
 // Settings: rules, leave types, components, hold rules

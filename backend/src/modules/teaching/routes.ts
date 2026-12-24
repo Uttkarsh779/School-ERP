@@ -4,7 +4,7 @@ import { asyncHandler } from "../../utils/asyncHandler";
 import { httpError } from "../../utils/httpError";
 import { getClassRoster, getStudentOverviewForTeacher } from "./studentsService";
 import { getTeacherEditForm, teacherUpdateStudent } from "../students/profileEditService";
-import { getClassSheet, saveClassSheet } from "../students/classSheetService";
+import { getClassSheet, saveClassSheet, saveStudentDetails, studentTransportForm } from "../students/classSheetService";
 
 // Teacher-only views of the students they teach ("My Students").
 const router = Router();
@@ -44,15 +44,26 @@ router.put(
 router.get(
   "/students/:id/edit",
   asyncHandler(async (req: CustomRequest, res: Response) => {
-    res.json({ success: true, data: await getTeacherEditForm(req.user!.id, idOf(req.params.id, "Student id")) });
+    const id = idOf(req.params.id, "Student id");
+    const form = await getTeacherEditForm(req.user!.id, id);
+    res.json({ success: true, data: { ...form, transport: await studentTransportForm(req.user!.id, id) } });
   })
 );
 router.patch(
   "/students/:id",
   asyncHandler(async (req: CustomRequest, res: Response) => {
-    const changes = await teacherUpdateStudent({ id: req.user!.id, role: req.user!.role }, idOf(req.params.id, "Student id"), req.body ?? {});
-    const n = Object.keys(changes).length;
-    res.json({ success: true, message: n ? `Saved ${n} change${n === 1 ? "" : "s"}` : "Nothing changed", data: { changed: Object.keys(changes) } });
+    const actor = { id: req.user!.id, role: req.user!.role };
+    const id = idOf(req.params.id, "Student id");
+    const { transport, photoUrl, ...rest } = req.body ?? {};
+    let n: number;
+    if (transport !== undefined) {
+      // With transport: everything (except the photo) goes through the sheet's all-or-nothing save.
+      n = await saveStudentDetails(actor, id, { ...rest, transport });
+      if (photoUrl !== undefined) n += Object.keys(await teacherUpdateStudent(actor, id, { photoUrl })).length;
+    } else {
+      n = Object.keys(await teacherUpdateStudent(actor, id, { ...rest, ...(photoUrl !== undefined ? { photoUrl } : {}) })).length;
+    }
+    res.json({ success: true, message: n ? `Saved ${n} change${n === 1 ? "" : "s"}` : "Nothing changed", data: { changes: n } });
   })
 );
 

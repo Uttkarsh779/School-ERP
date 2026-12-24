@@ -117,6 +117,7 @@ const StudentDetailPage = () => {
   const [selectedRouteId, setSelectedRouteId] = useState<string>("");
   const [locationSearchQuery, setLocationSearchQuery] = useState<string>("");
   const [selectedVillageId, setSelectedVillageId] = useState<string>("");
+  const [otherPlace, setOtherPlace] = useState<string>("");
   const [transportStartDate, setTransportStartDate] = useState<string>(new Date().toISOString().split("T")[0]);
   const [transportPolicy, setTransportPolicy] = useState<"FULL_MONTH" | "PRORATED" | "NEXT_PERIOD">("FULL_MONTH");
 
@@ -153,9 +154,11 @@ const StudentDetailPage = () => {
     })),
   ];
 
+  // Listed places matching the search, then each zone's "Other place" entry (for a place not on the list).
   const filteredVillages = (villages ?? [])
-    .filter((v) => v.isActive)
+    .filter((v) => v.isActive && !v.isOther)
     .filter((v) => !locationSearchQuery || v.name.toLowerCase().includes(locationSearchQuery.toLowerCase().trim()));
+  const otherEntries = (villages ?? []).filter((v) => v.isActive && v.isOther).sort((a, b) => (a.zone?.number ?? 0) - (b.zone?.number ?? 0));
 
   const activeVillage = (villages ?? []).find((v) => String(v.id) === selectedVillageId);
 
@@ -274,6 +277,7 @@ const StudentDetailPage = () => {
           villageId: Number(selectedVillageId),
           startDate: transportStartDate,
           policy: transportPolicy,
+          ...(activeVillage?.isOther ? { otherPlace } : {}),
         }).unwrap();
       }
 
@@ -562,8 +566,23 @@ const StudentDetailPage = () => {
                     label: `${v.name} — Rate: ₹${v.monthlyFee.toLocaleString("en-IN")}/mo`,
                     value: String(v.id),
                   })),
+                  ...otherEntries.map((v) => ({
+                    label: `Other place — Zone ${v.zone?.number} (₹${v.monthlyFee.toLocaleString("en-IN")}/mo)`,
+                    value: String(v.id),
+                  })),
                 ]}
               />
+
+              {activeVillage?.isOther && (
+                <Input
+                  label="Name of the student's place *"
+                  required
+                  value={otherPlace}
+                  onChange={(e) => setOtherPlace(e.target.value)}
+                  placeholder="e.g. Rampur Tola"
+                  hint="Use this only when the place isn't on the list. The zone's fee is billed; bills and lists show this name."
+                />
+              )}
 
               {activeVillage && (
                 <div style={{ padding: "0.65rem 0.85rem", background: "rgba(2, 132, 199, 0.06)", border: "1px solid rgba(2, 132, 199, 0.2)", borderRadius: "var(--erp-radius-sm)", fontSize: "0.85rem", color: "var(--erp-primary-700)", fontWeight: 600 }}>

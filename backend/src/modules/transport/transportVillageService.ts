@@ -1,5 +1,6 @@
 import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
+import { cleanOtherPlace, zoneForFee } from "./transportZoneService";
 
 export type TransportAssignmentStatus = "ACTIVE" | "DISCONTINUED";
 export const TransportAssignmentStatus = {
@@ -21,6 +22,7 @@ export const listVillages = async (includeInactive = false) => {
       feeHistory: {
         orderBy: { effectiveDate: "desc" },
       },
+      zone: { select: { id: true, number: true, monthlyFee: true } },
     },
     orderBy: { name: "asc" },
   });
@@ -34,17 +36,26 @@ export const createVillage = async (data: { name: string; monthlyFee: number }) 
   const name = String(data.name ?? "").trim();
   if (!name) throw httpError(400, "Enter the location's name");
   assertFee(data.monthlyFee);
-  if (await prisma.transportVillage.findUnique({ where: { name } })) throw httpError(409, `"${name}" already exists`);
+  const clash = await prisma.transportVillage.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
+  if (clash) throw httpError(409, `"${clash.name}" already exists`);
 
-  return prisma.transportVillage.create({
-    data: {
-      name,
-      monthlyFee: data.monthlyFee,
-      isActive: true,
-      feeHistory: { create: { monthlyFee: data.monthlyFee, effectiveDate: new Date() } },
-    },
+  // A new place joins the zone with its fee (a new zone if no zone has that fee).
+  return prisma.$transaction(async (tx: any) => {
+    const now = new Date();
+    const zone = await zoneForFee(tx, data.monthlyFee, now);
+    return tx.transportVillage.create({
+      data: {
+        name,
+        monthlyFee: data.monthlyFee,
+        isActive: true,
+        zoneId: zone.id,
+        feeHistory: { create: { monthlyFee: data.monthlyFee, effectiveDate: now } },
+      },
+    });
   });
 };
+
+const othersRefusal = "This is a zone's Others entry: it follows the zone. Change the zone instead.";
 
 export const updateVillageFee = async (
   villageId: number,
@@ -54,13 +65,19 @@ export const updateVillageFee = async (
   const effectiveDate = data.effectiveDate ?? new Date();
   if (Number.isNaN(effectiveDate.getTime())) throw httpError(400, "Pick a valid effective date");
 
+  const village = await prisma.transportVillage.findUnique({ where: { id: villageId } });
+  if (!village) throw httpError(404, "Transport location not found");
+  if (village.isOther) throw httpError(400, othersRefusal);
+
   // The fee history decides what's billed. The location's own fee is what it costs today, so a
-  // new fee starting later waits for its date instead of changing today's figure.
+  // new fee starting later waits for its date instead of changing today's figure. The place
+  // moves to the zone of its new fee.
   const startsNow = effectiveDate <= new Date();
-  await prisma.$transaction([
-    ...(startsNow ? [prisma.transportVillage.update({ where: { id: villageId }, data: { monthlyFee: data.monthlyFee } })] : []),
-    prisma.villageFeeHistory.create({ data: { villageId, monthlyFee: data.monthlyFee, effectiveDate } }),
-  ]);
+  await prisma.$transaction(async (tx: any) => {
+    const zone = await zoneForFee(tx, data.monthlyFee, effectiveDate);
+    await tx.transportVillage.update({ where: { id: villageId }, data: { ...(startsNow ? { monthlyFee: data.monthlyFee } : {}), zoneId: zone.id } });
+    await tx.villageFeeHistory.create({ data: { villageId, monthlyFee: data.monthlyFee, effectiveDate } });
+  });
 
   return prisma.transportVillage.findUnique({
     where: { id: villageId },
@@ -76,6 +93,7 @@ export const renameVillage = async (villageId: number, rawName: unknown) => {
   if (name.length > 80) throw httpError(400, "That name is too long");
   const village = await prisma.transportVillage.findUnique({ where: { id: villageId } });
   if (!village) throw httpError(404, "Transport location not found");
+  if (village.isOther) throw httpError(400, othersRefusal);
   if (village.name === name) return village;
   const clash = await prisma.transportVillage.findFirst({ where: { id: { not: villageId }, name: { equals: name, mode: "insensitive" } } });
   if (clash) throw httpError(409, `"${clash.name}" already exists`);
@@ -83,6 +101,9 @@ export const renameVillage = async (villageId: number, rawName: unknown) => {
 };
 
 export const toggleVillageStatus = async (villageId: number, isActive: boolean) => {
+  const village = await prisma.transportVillage.findUnique({ where: { id: villageId } });
+  if (!village) throw httpError(404, "Transport location not found");
+  if (village.isOther) throw httpError(400, othersRefusal);
   return prisma.transportVillage.update({
     where: { id: villageId },
     data: { isActive },
@@ -107,6 +128,7 @@ export const assignStudentTransport = async (data: {
   startDate: Date;
   endDate?: Date;
   policy?: TransportBillingPolicy;
+  otherPlace?: unknown;
 }) => {
   const { studentId, villageId, startDate, endDate, policy = TransportBillingPolicy.FULL_MONTH } = data;
   if (Number.isNaN(new Date(startDate).getTime())) throw httpError(400, "Pick the start date");
@@ -116,6 +138,8 @@ export const assignStudentTransport = async (data: {
   if (!village.isActive) {
     throw new Error("This location is inactive. Choose another one or make it active first.");
   }
+  // Under a zone's Others entry the student's own place name is kept.
+  const otherPlace = await cleanOtherPlace(village, data.otherPlace);
 
   // Backend Overlap Validation:
   // existing.startDate <= new.endDate AND existing.endDate >= new.startDate
@@ -149,6 +173,7 @@ export const assignStudentTransport = async (data: {
     data: {
       studentId,
       villageId,
+      otherPlace,
       monthlyFee: village.monthlyFee,
       startDate: newStart,
       endDate: endDate ? new Date(endDate) : null,
@@ -265,6 +290,9 @@ export const calculateTransportFeeForPeriod = async (
   transportFeeForMonth(await loadTransportContext(prisma, studentId), billingYear, billingMonth);
 
 export const deleteVillage = async (villageId: number) => {
+  const village = await prisma.transportVillage.findUnique({ where: { id: villageId } });
+  if (!village) throw httpError(404, "Transport location not found");
+  if (village.isOther) throw httpError(400, othersRefusal);
   const count = await prisma.studentTransportAssignment.count({
     where: { villageId },
   });

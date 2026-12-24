@@ -2,6 +2,7 @@ import { prisma } from "../../config/prisma";
 import { getStudentDueSummary } from "../fees/feeChargeService";
 import { getExamAnalysis } from "../exams/analysisService";
 import { percentage } from "../attendance/reportService";
+import { placeName } from "../transport/transportZoneService";
 
 // Everything the student dashboard + profile need, for the logged-in student only:
 // profile extras (class teacher, session, transport), today's timetable,
@@ -155,7 +156,7 @@ export const getStudentDashboard = async (userId: number) => {
       sessionName: cs?.session?.name ?? null,
       classTeacherName: cs?.classTeacher?.user?.name ?? null,
       transport: transport
-        ? { villageName: transport.village?.name ?? null, startDate: transport.startDate, policy: transport.policy }
+        ? { villageName: placeName(transport), startDate: transport.startDate, policy: transport.policy }
         : null,
     },
     todaySchedule: slots.map((s: any) => ({

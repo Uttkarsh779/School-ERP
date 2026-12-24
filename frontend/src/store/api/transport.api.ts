@@ -127,13 +127,53 @@ export interface TransportVillage {
   routeId?: number | null;
   stopOrder?: number | null;
   feeHistory?: { id: number; monthlyFee: number; effectiveDate: string }[];
+  // A zone's "Others (Zone N)" entry, for students whose place isn't on the list.
+  isOther?: boolean;
+  zoneId?: number | null;
+  zone?: { id: number; number: number; monthlyFee: number } | null;
+}
+
+export interface TransportZone {
+  id: number;
+  number: number;
+  label: string;
+  monthlyFee: number;
+  othersVillageId: number | null;
+  villages: { id: number; name: string; isActive: boolean; students: number }[];
+  students: number;
+  otherStudents: number;
+}
+
+// A dropdown entry for a student's place: a listed place, or a zone's "Other place" entry.
+export interface TransportPlaceOption {
+  id: number;
+  name: string;
+  monthlyFee: number;
+  isOther: boolean;
+  zoneNumber: number | null;
+}
+
+export interface TransportFeeChangeInput {
+  scope: "ALL" | "ZONES" | "VILLAGES";
+  zoneIds?: number[];
+  villageIds?: number[];
+  mode: "AMOUNT" | "PERCENT" | "SET";
+  value: number;
+  effectiveDate: string;
+}
+
+export interface TransportFeeChangePreview {
+  rows: { kind: "ZONE" | "VILLAGE"; id: number; name: string; places: string[]; oldFee: number; newFee: number; newZone: string | null }[];
+  effectiveDate: string;
+  alreadyBilled: number;
 }
 
 export interface TransportAssignment {
   id: number;
   studentId: number;
   student: { id: number; name: string; admissionNo: string; classSection: { className: string; section: string } };
-  village: { name: string; monthlyFee: number };
+  village: { name: string; monthlyFee: number; isOther?: boolean };
+  otherPlace?: string | null;
   startDate: string;
   endDate?: string | null;
   status: "ACTIVE" | "DISCONTINUED";
@@ -145,6 +185,7 @@ export interface AssignStudentVillageInput {
   villageId: number;
   startDate: string;
   policy?: "FULL_MONTH" | "PRORATED" | "NEXT_PERIOD";
+  otherPlace?: string;
 }
 
 // Result of ending a student's transport: unpaid transport bills after the end are waived;
@@ -241,6 +282,25 @@ export const transportApi = erpApi.injectEndpoints({
       query: (id) => ({ url: `transport/villages/${id}`, method: "DELETE" }),
       invalidatesTags: ["Transport"],
     }),
+    getTransportZones: builder.query<TransportZone[], void>({
+      query: () => "transport/zones",
+      transformResponse: (res: ApiEnvelope<TransportZone[]>) => res.data,
+      providesTags: ["Transport"],
+    }),
+    getTransportPlaceOptions: builder.query<TransportPlaceOption[], void>({
+      query: () => "transport/place-options",
+      transformResponse: (res: ApiEnvelope<TransportPlaceOption[]>) => res.data,
+      providesTags: ["Transport"],
+    }),
+    previewTransportFeeChange: builder.mutation<TransportFeeChangePreview, TransportFeeChangeInput>({
+      query: (body) => ({ url: "transport/fee-change/preview", method: "POST", body }),
+      transformResponse: (res: ApiEnvelope<TransportFeeChangePreview>) => res.data,
+    }),
+    applyTransportFeeChange: builder.mutation<{ places: number; message: string }, TransportFeeChangeInput>({
+      query: (body) => ({ url: "transport/fee-change", method: "POST", body }),
+      transformResponse: (res: ApiEnvelope<{ places: number; message: string }>) => res.data,
+      invalidatesTags: ["Transport", "Student"],
+    }),
     getTransportAssignments: builder.query<TransportAssignment[], void>({
       query: () => "transport/assignments",
       transformResponse: (res: ApiEnvelope<TransportAssignment[]>) => res.data,
@@ -281,6 +341,10 @@ export const {
   useSetVillageStatusMutation,
   useDeleteVillageMutation,
   useGetTransportAssignmentsQuery,
+  useGetTransportZonesQuery,
+  useGetTransportPlaceOptionsQuery,
+  usePreviewTransportFeeChangeMutation,
+  useApplyTransportFeeChangeMutation,
   useDeleteTransportAssignmentMutation,
   useAssignStudentVillageMutation,
   useEndStudentTransportMutation,

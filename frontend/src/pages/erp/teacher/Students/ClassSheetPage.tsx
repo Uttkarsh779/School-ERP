@@ -24,18 +24,22 @@ const WIDTH: Record<string, string> = {
   aadharNumber: styles["w-md"], apaarId: styles["w-md"], previousDues: styles["w-md"],
 };
 
-type Cells = Record<string, string>; // field -> text; transport as "villageId|routeId"
+type Cells = Record<string, string>; // field -> text; transport as "villageId|routeId|other place name"
+const splitT = (v: string) => {
+  const [villageId = "", routeId = "", ...place] = v.split("|");
+  return { villageId, routeId, otherPlace: place.join("|") };
+};
 const toText = (field: string, v: unknown): string => {
   if (field === "transport") {
-    const t = (v ?? {}) as { villageId?: number | null; routeId?: number | null };
-    return `${t.villageId ?? ""}|${t.routeId ?? ""}`;
+    const t = (v ?? {}) as { villageId?: number | null; routeId?: number | null; otherPlace?: string | null };
+    return `${t.villageId ?? ""}|${t.routeId ?? ""}|${t.otherPlace ?? ""}`;
   }
   return v == null ? "" : String(v);
 };
 const fromText = (field: string, v: string): unknown => {
   if (field === "transport") {
-    const [villageId, routeId] = v.split("|");
-    return { villageId: villageId ? Number(villageId) : null, routeId: villageId && routeId ? Number(routeId) : null };
+    const { villageId, routeId, otherPlace } = splitT(v);
+    return { villageId: villageId ? Number(villageId) : null, routeId: villageId && routeId ? Number(routeId) : null, otherPlace: otherPlace.trim() || null };
   }
   if (field === "houseId") return v ? Number(v) : null;
   if (field === "previousDues") return v === "" ? 0 : Number(v);
@@ -153,20 +157,30 @@ const Sheet = ({ sheet }: { sheet: ClassSheet }) => {
       case "houseId":
         return <select aria-label={label} className={cls} value={v} onChange={on}><option value="">No house</option>{opts.houses.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>;
       case "transport": {
-        const [villageId, routeId] = v.split("|");
-        const setT = (vid: string, rid: string) => set(row.id, f, `${vid}|${vid ? rid : ""}`);
+        const { villageId, routeId, otherPlace } = splitT(v);
+        const isOther = !!opts.villages.find((x) => String(x.id) === villageId)?.isOther;
+        const setT = (vid: string, rid: string, place = otherPlace) => set(row.id, f, `${vid}|${vid ? rid : ""}|${vid ? place.replace(/\|/g, " ") : ""}`);
         return (
           <div>
             <div className={styles.pair}>
               <select aria-label={`Village for ${row.name}`} className={`${cls} ${styles["w-lg"]}`} value={villageId} disabled={row.transportLocked} onChange={(e) => setT(e.target.value, routeId)}>
                 <option value="">Not on transport</option>
-                {opts.villages.map((x) => <option key={x.id} value={x.id}>{x.name} (₹{x.monthlyFee})</option>)}
+                {opts.villages.map((x) => <option key={x.id} value={x.id}>{x.isOther ? x.name : `${x.name} (₹${x.monthlyFee})`}</option>)}
               </select>
               <select aria-label={`Vehicle trip for ${row.name}`} className={`${cls} ${styles["w-sm"]}`} value={routeId} disabled={!villageId} onChange={(e) => setT(villageId, e.target.value)}>
                 <option value="">Trip</option>
                 {opts.routes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </div>
+            {isOther && (
+              <input
+                aria-label={`Place name for ${row.name}`}
+                className={`${cls} ${styles["w-lg"]}`}
+                placeholder="Write the place name"
+                value={otherPlace}
+                onChange={(e) => setT(villageId, routeId, e.target.value)}
+              />
+            )}
             {row.transportLocked && <span className={styles.hint}>Already billed: ask the office to change the village</span>}
           </div>
         );

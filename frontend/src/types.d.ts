@@ -107,7 +107,7 @@ interface IStudent {
   previousSchool?: string | null;
   transportRouteId?: number | null;
   transportRoute?: ITransportRoute | null;
-  transportAssignments?: Array<{ village?: { name: string } | null }>;
+  transportAssignments?: Array<{ otherPlace?: string | null; village?: { name: string } | null }>;
   houseId?: number | null;
   house?: { id: number; name: string; color: string | null } | null;
   canEditProfile?: boolean; // may ask for changes to their contact/family details

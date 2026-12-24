@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Badge, Button, Card, EmptyState, Icon, Input, Modal, PageHeader, Select, Spinner, Table } from "../../../../components/ui";
 import type { TableColumn } from "../../../../components/ui";
 import { useGetMyClassSectionsQuery } from "../../../../store/api/classSections.api";
@@ -43,6 +43,8 @@ const MyStudentsPage = () => {
   const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (classId || classes.length === 0) return;
@@ -58,6 +60,9 @@ const MyStudentsPage = () => {
 
   const isClassTeacher = roster?.access === "CLASS_TEACHER";
   const canEdit = isClassTeacher && !!roster?.canEdit;
+  // Editing buttons are always there for the class teacher; when the office hasn't allowed it
+  // (or has stopped it), pressing one explains why instead of opening the editor.
+  const tryEdit = (open: () => void) => (canEdit ? open() : setBlocked(true));
 
   const columns: TableColumn<Row>[] = [
     { key: "rollNo", label: "Roll" },
@@ -113,8 +118,8 @@ const MyStudentsPage = () => {
           <Button size="sm" variant="outline" onClick={() => setViewing(s.id)}>
             View
           </Button>
-          {canEdit && (
-            <Button size="sm" variant="outline" icon={<Icon name="edit" size={14} />} onClick={() => setEditing(s.id)}>
+          {isClassTeacher && (
+            <Button size="sm" variant="outline" icon={<Icon name="edit" size={14} />} onClick={() => tryEdit(() => setEditing(s.id))}>
               Edit
             </Button>
           )}
@@ -135,34 +140,19 @@ const MyStudentsPage = () => {
         </Card>
       ) : (
         <>
-        {isClassTeacher && roster?.editState === "ON" && classId && (
-          <Card
-            title="Update your class's details"
-            subtitle="The school office has allowed you to correct your students' details. See the whole class on one page, fix what's wrong and save once."
-            action={
-              <Link to={`/teacher/students/class-sheet?classSectionId=${classId}`}>
-                <Button icon={<Icon name="edit" size={14} />}>Open class details</Button>
-              </Link>
-            }
-          >
-            {null}
-          </Card>
-        )}
-        {isClassTeacher && roster?.editState === "STOPPED" && (
-          <div role="status" style={{ display: "flex", gap: "0.7rem", alignItems: "flex-start", padding: "0.9rem 1rem", borderRadius: 12, border: "1px solid #f0c36d", background: "#fff8e6", color: "#6b4a00" }}>
-            <Icon name="alert" size={20} />
-            <div>
-              <strong style={{ display: "block" }}>Editing has been stopped by the school office</strong>
-              Editing of student details has been stopped by the school office. Please contact the office.
-            </div>
-          </div>
-        )}
         <Card
           title={roster?.classSection?.label ?? "Students"}
           subtitle={
             roster
               ? `${roster.students.length} students · ${isClassTeacher ? "You're the class teacher" : `Class teacher: ${roster.classSection?.classTeacher ?? "not assigned"}`}`
               : undefined
+          }
+          action={
+            isClassTeacher && classId ? (
+              <Button icon={<Icon name="edit" size={14} />} onClick={() => tryEdit(() => navigate(`/teacher/students/class-sheet?classSectionId=${classId}`))}>
+                Edit class details
+              </Button>
+            ) : undefined
           }
         >
           <div className={styles.filters}>
@@ -197,6 +187,21 @@ const MyStudentsPage = () => {
 
       {viewing !== null && <StudentModal studentId={viewing} onClose={() => setViewing(null)} />}
       {editing !== null && <TeacherEditStudentModal studentId={editing} onClose={() => setEditing(null)} />}
+      {blocked && (
+        <Modal title={roster?.editState === "STOPPED" ? "Editing has been stopped" : "Editing isn't turned on"} onClose={() => setBlocked(false)}>
+          <div style={{ display: "flex", gap: "0.7rem", alignItems: "flex-start", color: "#6b4a00", background: "#fff8e6", border: "1px solid #f0c36d", borderRadius: 10, padding: "0.85rem 1rem" }}>
+            <Icon name="alert" size={20} />
+            <span>
+              {roster?.editState === "STOPPED"
+                ? "Editing of student details has been stopped by the school office. Please contact the office."
+                : "Editing student details isn't turned on for you. Please contact the school office."}
+            </span>
+          </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1rem" }}>
+            <Button onClick={() => setBlocked(false)}>OK</Button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

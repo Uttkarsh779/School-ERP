@@ -9,6 +9,7 @@ import { sendMail } from "../../utils/mailer";
 import { maskPhone, normalizePhone, sendSms } from "../../utils/sms";
 import { validateNewPassword } from "../profile/service";
 import { signOutEverywhere } from "./tokens";
+import { findStaffUserByMobile } from "./service";
 
 // Forgot password, without the school office:
 //   Staff / Admin  -> 6-digit code to the account's email.
@@ -31,17 +32,25 @@ const maskEmail = (email: string) => {
 type Target = { userId: number; name: string; channel: "EMAIL" | "SMS"; to: string | null };
 
 // Finds the account the person is resetting and where the code would go. Mirrors login:
-// staff sign in with email; students with admission number (or email).
+// staff sign in with email or mobile; students with admission number (or email).
 const resolveTarget = async (identifierRaw: unknown, mode: unknown): Promise<Target | null> => {
   const identifier = typeof identifierRaw === "string" ? identifierRaw.trim() : "";
-  if (!identifier) throw httpError(400, mode === "staff" ? "Enter your email" : "Enter your admission number");
+  if (!identifier) throw httpError(400, mode === "staff" ? "Enter your email or mobile number" : "Enter your admission number");
   if (mode !== "staff" && mode !== "family") throw httpError(400, "Choose Student or Staff / Admin");
 
   if (mode === "staff") {
+    // By email, or by the mobile number on the staff record (the code then goes by SMS).
+    const byMobile = await findStaffUserByMobile(identifier);
     const user =
+      byMobile?.user ??
       (await prisma.user.findUnique({ where: { email: identifier } })) ??
       (await prisma.user.findFirst({ where: { email: { equals: identifier, mode: "insensitive" } } }));
     if (!user || !user.isActive || user.role === Role.STUDENT) return null;
+    // A staff member with no real email yet (made-up @school.internal address) gets the code by SMS.
+    if (byMobile || user.email.endsWith("@school.internal")) {
+      const staff = byMobile ?? (await prisma.staff.findUnique({ where: { userId: user.id } }));
+      return { userId: user.id, name: user.name, channel: "SMS", to: normalizePhone(staff?.contact) ?? null };
+    }
     return { userId: user.id, name: user.name, channel: "EMAIL", to: user.email };
   }
 

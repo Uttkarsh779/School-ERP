@@ -16,7 +16,7 @@ export const listStudents = (classSectionId?: number) =>
       classSection: true,
       house: houseSelect,
       transportRoute: { select: { id: true, routeName: true } },
-      transportAssignments: { where: { status: "ACTIVE" }, orderBy: { startDate: "desc" }, take: 1, select: { village: { select: { name: true } } } },
+      transportAssignments: { where: { status: "ACTIVE" }, orderBy: { startDate: "desc" }, take: 1, select: { otherPlace: true, village: { select: { name: true } } } },
     },
     orderBy: [{ classSectionId: "asc" }, { rollNo: "asc" }],
   });

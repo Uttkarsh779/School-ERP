@@ -10,6 +10,7 @@ import {
 } from "../../generated/prisma/enums";
 import { billMonth, computeMonthBill, loadBillingContext } from "./billingService";
 import { classSectionForSession } from "../sessions/enrollmentService";
+import { placeName } from "../transport/transportZoneService";
 
 export interface IHeadWaiverInput {
   chargeId?: number;
@@ -154,7 +155,7 @@ export const getStudentMonthsChart = async (studentId: number, sessionId?: numbe
   if (activeTransport?.village) {
     classFeeHeads.push({
       feeHeadId: billing.transportHead.id,
-      headName: `Transport (${activeTransport.village.name})`,
+      headName: `Transport (${placeName(activeTransport)})`,
       headCode: "TRANSPORT",
       amount: Number(activeTransport.village.monthlyFee || 0),
     });

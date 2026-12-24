@@ -24,6 +24,7 @@ export const ACCOUNT_REQUIRED_ROLES = [
   "PRINCIPAL",
   "VICE_PRINCIPAL",
   "COORDINATOR",
+  "ACADEMIC_HEAD",
   "ADMIN_STAFF",
   "OFFICE_STAFF",
   "ACCOUNTANT",
@@ -92,6 +93,14 @@ const assertUniqueDetails = async (details: StaffDetails, exceptId?: number) => 
   }
 };
 
+// A staff mobile number is also a login, so two staff members can't share one.
+const assertUniqueMobile = async (contact: string | undefined | null, exceptId?: number) => {
+  const d = String(contact ?? "").trim();
+  if (!d) return;
+  const other = await prisma.staff.findFirst({ where: { contact: d, ...(exceptId ? { id: { not: exceptId } } : {}) }, include: { user: true } });
+  if (other) throw httpError(409, `Another staff member (${other.user.name}) already has this mobile number`);
+};
+
 const nextEmployeeCode = async (id: number) => {
   for (let n = id; ; n++) {
     const code = `EMP-${String(n).padStart(4, "0")}`;
@@ -110,6 +119,7 @@ export const createStaff = async (data: {
   details?: StaffDetails;
 }) => {
   await assertUniqueDetails(data.details ?? {});
+  await assertUniqueMobile(data.contact);
   const category = data.staffCategory || "TEACHER";
   const needsAccount = isAccountRequiredRole(category);
   const email =
@@ -147,6 +157,7 @@ export const updateStaff = async (
 ) => {
   const details = data.details ?? {};
   await assertUniqueDetails(details, id);
+  await assertUniqueMobile(data.contact, id);
   if (details.employeeCode === null) throw httpError(400, "Employee code can't be empty");
   const updateData: Prisma.StaffUpdateInput = {
     ...details,

@@ -5,6 +5,7 @@ import { getDayBook } from "../fees/dayBookService";
 import { getClassAttendanceRecords } from "../attendance/service";
 import { getExamAnalysis } from "../exams/analysisService";
 import type { Sheet } from "./workbook";
+import { placeName } from "../transport/transportZoneService";
 
 // Excel exports. General lists mask Aadhaar to the last 4 digits; only the UDISE+ sheet, which
 // the government return asks for, carries the full number.
@@ -98,7 +99,7 @@ export const studentsSheet = async (opts: { classSectionId?: number; status?: st
         apaarId: s.apaarId,
         admissionDate: s.admissionDate,
         previousSchool: s.previousSchool,
-        transport: s.transportAssignments[0]?.village?.name ?? null,
+        transport: placeName(s.transportAssignments[0]),
         status: s.isActive ? "Active" : "Left",
         hasLogin: !!s.user?.isActive,
       })),
@@ -577,7 +578,7 @@ export const transportRiders = async (): Promise<TransportRider[]> => {
       route: route?.routeName ?? null,
       vehicle: vehicles.map((v) => [v.vehicleType, v.vehicleNo].filter(Boolean).join(" ")).join(", ") || null,
       driver: vehicles.map((v) => [v.driverName, v.driverContact].filter(Boolean).join(" ")).filter(Boolean).join("; ") || null,
-      stop: t.village.name,
+      stop: placeName(t),
       className: classLabel(s.classSection),
       classSection: s.classSection,
       rollNo: s.rollNo,

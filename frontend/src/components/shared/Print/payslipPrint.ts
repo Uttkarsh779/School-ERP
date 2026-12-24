@@ -33,6 +33,7 @@ const CATEGORY: Record<string, string> = {
   TEACHER: "Teacher",
   PRINCIPAL: "Principal",
   VICE_PRINCIPAL: "Vice Principal",
+  ACADEMIC_HEAD: "Academic Head",
   COORDINATOR: "Coordinator",
   OFFICE_STAFF: "Office staff",
   ADMIN_STAFF: "Admin staff",

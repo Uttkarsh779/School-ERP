@@ -653,11 +653,25 @@ model FeePayment {
   student          Student          @relation(fields: [studentId], references: [id])
 }
 
+// A transport zone groups the places that pay the same fee. A village's fee always equals its
+// zone's. Each zone also has one hidden "Other places" village (isOther) that students from a
+// place not on the list are put on, so they pay the zone's fee.
+model TransportZone {
+  id         Int                @id @default(autoincrement())
+  number     Int                @unique // "Zone 3"; fixed once given
+  monthlyFee Decimal            @db.Decimal(10, 2) // the newest fee (it may start on a later date)
+  createdAt  DateTime           @default(now())
+  villages   TransportVillage[]
+}
+
 model TransportVillage {
   id          Int                          @id @default(autoincrement())
   name        String                       @unique
   monthlyFee  Decimal                      @db.Decimal(10, 2)
   isActive    Boolean                      @default(true)
+  zoneId      Int?
+  isOther     Boolean                      @default(false) // the zone's "Other places" entry
+  zone        TransportZone?               @relation(fields: [zoneId], references: [id], onDelete: SetNull)
   // The trip that picks this village up, and its place in that trip's stops.
   routeId     Int?
   stopOrder   Int?
@@ -688,6 +702,7 @@ model StudentTransportAssignment {
   policy            TransportBillingPolicy    @default(FULL_MONTH)
   discontinuedAt    DateTime?
   discontinueReason String?
+  otherPlace        String? // the student's own place when it isn't on the list (village = the zone's "Other places")
   createdAt         DateTime                  @default(now())
   updatedAt         DateTime                  @updatedAt
   student           Student                   @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -1885,6 +1900,7 @@ enum StaffCategory {
   PRINCIPAL
   VICE_PRINCIPAL
   COORDINATOR
+  ACADEMIC_HEAD
   GUARD
   ACCOUNTANT
 }
