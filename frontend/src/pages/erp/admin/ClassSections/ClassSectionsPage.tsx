@@ -74,10 +74,21 @@ const ClassSectionsPage = () => {
     value: session.id,
   }));
 
-  const staffOptions: SelectOption[] = (staffList ?? []).map((staff) => ({
-    label: staff.user.name ?? staff.user.email,
-    value: staff.id,
-  }));
+  // A teacher is class teacher of one class per session: teachers who already have a class in
+  // this session are shown with it and can't be picked (the server refuses it too).
+  const formSessionId = editingSection ? editingSection.sessionId : undefined;
+  const classOf = new Map<number, string>(
+    (classSections ?? [])
+      .filter((cs) => cs.classTeacherId && cs.id !== editingSection?.id && (formSessionId === undefined || cs.sessionId === formSessionId))
+      .map((cs) => [cs.classTeacherId as number, `${cs.className} ${cs.section}`])
+  );
+  const staffOptions: SelectOption[] = [
+    { label: "No class teacher", value: "" },
+    ...(staffList ?? []).map((staff) => {
+      const has = classOf.get(staff.id);
+      return { label: `${staff.user.name ?? staff.user.email}${has ? ` — class teacher of ${has}` : ""}`, value: staff.id, disabled: !!has };
+    }),
+  ];
 
   const openCreateModal = () => {
     setEditingSection(null);
@@ -250,7 +261,6 @@ const ClassSectionsPage = () => {
                 )}
                 <Select
                   label="Class Teacher"
-                  placeholder="Unassigned"
                   options={staffOptions}
                   {...register("classTeacherId")}
                 />

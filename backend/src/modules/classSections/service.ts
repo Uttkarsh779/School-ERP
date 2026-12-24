@@ -1,4 +1,5 @@
 import { prisma } from "../../config/prisma";
+import { httpError } from "../../utils/httpError";
 
 // Class lists default to the current session, so once next year's classes exist the
 // dropdowns don't show every class twice. "all" returns every session (history screens).
@@ -14,17 +15,39 @@ export const listClassSections = async (sessionId?: number | "all") =>
     orderBy: [{ className: "asc" }, { section: "asc" }],
   });
 
-export const createClassSection = (data: {
+// A teacher is class teacher of one class in a session (next year's classes are a new session).
+const assertOneClassPerTeacher = async (staffId: number | null | undefined, sessionId: number, exceptId?: number) => {
+  if (!staffId) return;
+  const other = await prisma.classSection.findFirst({
+    where: { classTeacherId: staffId, sessionId, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    include: { classTeacher: { include: { user: { select: { name: true } } } } },
+  });
+  if (other) {
+    throw httpError(409, `${other.classTeacher?.user?.name ?? "This teacher"} is already the class teacher of ${other.className} ${other.section}. A teacher can be class teacher of one class only: remove them from ${other.className} ${other.section} first.`);
+  }
+};
+
+export const createClassSection = async (data: {
   sessionId: number;
   className: string;
   section: string;
   classTeacherId?: number;
-}) => prisma.classSection.create({ data });
+}) => {
+  await assertOneClassPerTeacher(data.classTeacherId, data.sessionId);
+  return prisma.classSection.create({ data });
+};
 
-export const updateClassSection = (
+export const updateClassSection = async (
   id: number,
   data: { className?: string; section?: string; classTeacherId?: number | null }
-) => prisma.classSection.update({ where: { id }, data });
+) => {
+  if (data.classTeacherId) {
+    const cs = await prisma.classSection.findUnique({ where: { id }, select: { sessionId: true, classTeacherId: true } });
+    if (!cs) throw httpError(404, "Class section not found");
+    if (cs.classTeacherId !== data.classTeacherId) await assertOneClassPerTeacher(data.classTeacherId, cs.sessionId, id);
+  }
+  return prisma.classSection.update({ where: { id }, data });
+};
 
 export const getClassSectionById = (id: number) => prisma.classSection.findUnique({ where: { id } });
 
