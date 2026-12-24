@@ -12,6 +12,7 @@ import {
   setStudentEditPermission,
   setTeacherEditPermission,
   studentPermissionSummary,
+  teacherOfferableFields,
   submitMyRequest,
   withdrawMyRequest,
 } from "./profileEditService";
@@ -36,6 +37,7 @@ router.patch("/houses/:id", allow("houses.manage"), asyncHandler(async (req: Cus
 router.delete("/houses/:id", allow("houses.manage"), asyncHandler(async (req: CustomRequest, res: Response) => ok(res, await deleteHouse(idOf(req.params.id)), "House deleted")));
 
 // Switches: class teachers editing, students asking for changes (one, a class, or all).
+router.get("/edit-permissions/teacher-fields", allow("students.permissions"), asyncHandler(async (_req: CustomRequest, res: Response) => ok(res, teacherOfferableFields())));
 router.get("/edit-permissions/teachers", allow("students.permissions"), asyncHandler(async (_req: CustomRequest, res: Response) => ok(res, await listClassTeacherPermissions())));
 router.patch("/edit-permissions/teachers", allow("students.permissions"), asyncHandler(async (req: CustomRequest, res: Response) => ok(res, await setTeacherEditPermission(req.body ?? {}))));
 router.get("/edit-permissions/students", allow("students.permissions"), asyncHandler(async (_req: CustomRequest, res: Response) => ok(res, await studentPermissionSummary())));

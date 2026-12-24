@@ -10,6 +10,7 @@ interface ApiEnvelope<T> {
 
 export interface ClassRoster {
   canEdit: boolean; // class teacher with editing turned on by the office
+  editState: "ON" | "STOPPED" | "OFF"; // STOPPED = the office turned editing off
   pendingRequests: number; // students' change requests waiting for review
   classSection: { id: number; label: string; classTeacher: string | null } | null;
   access: "CLASS_TEACHER" | "SUBJECT";

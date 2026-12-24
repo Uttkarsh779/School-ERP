@@ -11,6 +11,7 @@ import {
   useGetTransportAssignmentsQuery,
   useGetVillagesQuery,
   useSetVillageStatusMutation,
+  useRenameVillageMutation,
   useUpdateVillageFeeMutation,
   type TransportAssignment,
   type TransportVillage,
@@ -36,6 +37,9 @@ export const AdminTransportVillagesSection = () => {
   const [createVillage, { isLoading: isCreating }] = useCreateVillageMutation();
   const [updateFee, { isLoading: isUpdatingFee }] = useUpdateVillageFeeMutation();
   const [setVillageStatus] = useSetVillageStatusMutation();
+  const [renameVillage, { isLoading: isRenaming }] = useRenameVillageMutation();
+  const [renaming, setRenaming] = useState<TransportVillage | null>(null);
+  const [renameTo, setRenameTo] = useState("");
   const [deleteVillage, { isLoading: isDeletingVillage }] = useDeleteVillageMutation();
   const [assignVillage, { isLoading: isAssigning }] = useAssignStudentVillageMutation();
   const [deleteAssignment, { isLoading: isDeletingAssignment }] = useDeleteTransportAssignmentMutation();
@@ -76,6 +80,18 @@ export const AdminTransportVillagesSection = () => {
       setNewVillageFee("");
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to add the location"));
+    }
+  };
+
+  const handleRename = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renaming) return;
+    try {
+      await renameVillage({ id: renaming.id, name: renameTo }).unwrap();
+      toast.success(`Renamed to ${renameTo.trim()}`);
+      setRenaming(null);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't rename the location"));
     }
   };
 
@@ -273,6 +289,16 @@ export const AdminTransportVillagesSection = () => {
                         >
                           Edit Fee
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setRenaming(row);
+                            setRenameTo(row.name);
+                          }}
+                        >
+                          Rename
+                        </Button>
                         <Button size="sm" variant="outline" onClick={() => handleToggleStatus(row)}>
                           {row.isActive ? "Make inactive" : "Make active"}
                         </Button>
@@ -379,6 +405,24 @@ export const AdminTransportVillagesSection = () => {
               </Button>
               <Button variant="primary" type="submit" isLoading={isCreating}>
                 Save Location
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Rename Location Modal */}
+      {renaming && (
+        <Modal title={`Rename ${renaming.name}`} onClose={() => setRenaming(null)}>
+          <form onSubmit={handleRename} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <Input label="Location name *" required autoFocus value={renameTo} onChange={(e) => setRenameTo(e.target.value)} />
+            <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--erp-text-muted)" }}>
+              Only the name changes. Its students, fee and trip stay the same, and bills show the new name.
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "0.5rem" }}>
+              <Button variant="outline" type="button" onClick={() => setRenaming(null)}>Cancel</Button>
+              <Button variant="primary" type="submit" isLoading={isRenaming} disabled={renameTo.trim().length < 2 || renameTo.trim() === renaming.name}>
+                Rename
               </Button>
             </div>
           </form>

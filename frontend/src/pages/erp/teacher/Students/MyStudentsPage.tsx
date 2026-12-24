@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Badge, Button, Card, EmptyState, Icon, Input, Modal, PageHeader, Select, Spinner, Table } from "../../../../components/ui";
 import type { TableColumn } from "../../../../components/ui";
 import { useGetMyClassSectionsQuery } from "../../../../store/api/classSections.api";
@@ -134,6 +134,29 @@ const MyStudentsPage = () => {
           <EmptyState title="No classes yet" description="You'll see students here once you're a class teacher or are allocated a subject." />
         </Card>
       ) : (
+        <>
+        {isClassTeacher && roster?.editState === "ON" && classId && (
+          <Card
+            title="Update your class's details"
+            subtitle="The school office has allowed you to correct your students' details. See the whole class on one page, fix what's wrong and save once."
+            action={
+              <Link to={`/teacher/students/class-sheet?classSectionId=${classId}`}>
+                <Button icon={<Icon name="edit" size={14} />}>Open class details</Button>
+              </Link>
+            }
+          >
+            {null}
+          </Card>
+        )}
+        {isClassTeacher && roster?.editState === "STOPPED" && (
+          <div role="status" style={{ display: "flex", gap: "0.7rem", alignItems: "flex-start", padding: "0.9rem 1rem", borderRadius: 12, border: "1px solid #f0c36d", background: "#fff8e6", color: "#6b4a00" }}>
+            <Icon name="alert" size={20} />
+            <div>
+              <strong style={{ display: "block" }}>Editing has been stopped by the school office</strong>
+              Editing of student details has been stopped by the school office. Please contact the office.
+            </div>
+          </div>
+        )}
         <Card
           title={roster?.classSection?.label ?? "Students"}
           subtitle={
@@ -163,6 +186,7 @@ const MyStudentsPage = () => {
             <Table columns={columns} data={rows} keyField="id" defaultPageSize={50} emptyMessage="No students match." />
           )}
         </Card>
+        </>
       )}
 
       {canEdit && !!roster?.pendingRequests && classId && (

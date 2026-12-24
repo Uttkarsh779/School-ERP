@@ -5,6 +5,7 @@ import { ChangesTable } from "../../../../../components/shared/ProfileRequests/P
 const SOURCE = {
   OFFICE: { label: "Office", tone: "primary" },
   CLASS_TEACHER: { label: "Class teacher", tone: "info" },
+  CLASS_SHEET: { label: "Class teacher (class sheet)", tone: "info" },
   STUDENT_REQUEST: { label: "Student's request, approved", tone: "success" },
   BULK: { label: "Bulk change", tone: "neutral" },
 } as const;
