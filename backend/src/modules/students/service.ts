@@ -213,6 +213,14 @@ export const setStudentCredentials = async (
 // Only a suggestion: the office can change it, and it's checked for clashes again on save.
 const YEAR_SEQ = /^([A-Za-z\-\/]*)(\d{4})(\d{3,})$/;
 export const suggestNextAdmissionNo = async (year = Number(new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 4))) => {
+  // The school's numbering since Dec 2026: ADM-0001, ADM-0002 … continue from the highest.
+  const adm = await prisma.student.findMany({ where: { admissionNo: { startsWith: "ADM-" } }, select: { admissionNo: true } });
+  const maxAdm = adm.reduce((max, s) => {
+    const x = s.admissionNo.match(/^ADM-(\d+)$/);
+    return x ? Math.max(max, Number(x[1])) : max;
+  }, 0);
+  if (maxAdm) return `ADM-${String(maxAdm + 1).padStart(4, "0")}`;
+
   const latest = await prisma.student.findFirst({ orderBy: { id: "desc" }, select: { admissionNo: true } });
   if (!latest) return `ADM${year}001`;
   const taken = async (n: string) => !!(await prisma.student.findUnique({ where: { admissionNo: n }, select: { id: true } }));

@@ -1,6 +1,7 @@
 import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
 import { cleanOtherPlace, placeName, villageOptions } from "../transport/transportZoneService";
+import { dropTripIfVillages } from "../transport/service";
 import { findStaffByUserId } from "../staff/service";
 import { syncCurrentEnrollment } from "../sessions/enrollmentService";
 import { createAuditLog } from "../fees/ledgerService";
@@ -287,6 +288,7 @@ export const saveClassSheet = async (actor: Actor, classSectionId: number, body:
             await tx.studentTransportAssignment.create({ data: { studentId: s.id, villageId, otherPlace, monthlyFee: v.monthlyFee, startDate: transportStart, status: "ACTIVE", policy: "FULL_MONTH" } });
           }
           await tx.student.update({ where: { id: s.id }, data: { transportRouteId: routeId } });
+          await dropTripIfVillages(tx, s.id);
         }
         if (p.dues !== undefined && duesHead && period) {
           const r = await setPreviousDuesTx(

@@ -1,6 +1,7 @@
 import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
 import { cleanOtherPlace, zoneForFee } from "./transportZoneService";
+import { dropTripIfVillages } from "./service";
 
 export type TransportAssignmentStatus = "ACTIVE" | "DISCONTINUED";
 export const TransportAssignmentStatus = {
@@ -169,7 +170,7 @@ export const assignStudentTransport = async (data: {
     }
   }
 
-  return prisma.studentTransportAssignment.create({
+  const created = await prisma.studentTransportAssignment.create({
     data: {
       studentId,
       villageId,
@@ -182,6 +183,8 @@ export const assignStudentTransport = async (data: {
     },
     include: { village: true, student: true },
   });
+  await dropTripIfVillages(prisma, studentId);
+  return created;
 };
 
 export const discontinueStudentTransport = async (data: {

@@ -164,8 +164,21 @@ export const updateVehicle = async (id: number, body: any) => {
   return prisma.vehicle.update({ where: { id }, data });
 };
 
-// Assigning/unassigning a student's transport route. Student is "owned" by the
-// students module, but this write lives here since it's purely a transport
-// concern (transportRouteId) — no other students-module file is touched.
-export const assignStudentTransport = (studentId: number, transportRouteId: number | null) =>
-  prisma.student.update({ where: { id: studentId }, data: { transportRouteId } });
+// A student rides their village's trip. Their own trip (Student.transportRouteId) is only an
+// exception: when it's the same as the village's trip it isn't kept, so the student follows the
+// village if its trip changes later.
+export const dropTripIfVillages = async (db: any, studentId: number) => {
+  const s = await db.student.findUnique({
+    where: { id: studentId },
+    select: { transportRouteId: true, transportAssignments: { where: { status: "ACTIVE" }, orderBy: { startDate: "desc" }, take: 1, select: { village: { select: { routeId: true } } } } },
+  });
+  const villageTrip = s?.transportAssignments?.[0]?.village?.routeId ?? null;
+  if (s?.transportRouteId && villageTrip === s.transportRouteId) await db.student.update({ where: { id: studentId }, data: { transportRouteId: null } });
+};
+
+// Setting a student's own trip (null = their village's trip).
+export const assignStudentTransport = async (studentId: number, transportRouteId: number | null) => {
+  await prisma.student.update({ where: { id: studentId }, data: { transportRouteId } });
+  await dropTripIfVillages(prisma, studentId);
+  return prisma.student.findUnique({ where: { id: studentId } });
+};

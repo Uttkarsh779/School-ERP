@@ -375,8 +375,8 @@ const TransportDailySection = () => {
               )}
               {issues.routeMismatch.length > 0 && (
                 <>
-                  <strong>Student's route differs from their village's trip ({issues.routeMismatch.length})</strong>
-                  <p className={styles.muted}>The student's own route is used. If the village's trip is right, change the student's route (Students → the student → Transport).</p>
+                  <strong>Students riding a different trip from their village ({issues.routeMismatch.length})</strong>
+                  <p className={styles.muted}>These students have their own trip set, so it's used instead of their village's trip. If they ride with their village, set their trip back to Village's trip (Students → the student → Transport).</p>
                   <ul className={styles.issueList}>
                     {issues.routeMismatch.map((x) => (
                       <li key={x.studentId}>

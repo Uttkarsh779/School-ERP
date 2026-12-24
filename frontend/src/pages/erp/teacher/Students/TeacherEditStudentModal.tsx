@@ -116,7 +116,7 @@ const TeacherEditStudentModal = ({ studentId, onClose }: { studentId: number; on
                     value={routeId}
                     disabled={!villageId}
                     onChange={(e) => setT(villageId, e.target.value)}
-                    options={[{ label: "Choose a trip", value: "" }, ...t.routes.map((r) => ({ label: r.name, value: String(r.id) }))]}
+                    options={[{ label: "Village's trip", value: "" }, ...t.routes.map((r) => ({ label: r.name, value: String(r.id) }))]}
                   />
                 </FormGrid>
                 <p style={{ margin: "0.4rem 0 0", fontSize: "0.82rem", color: "var(--erp-text-muted)" }}>
