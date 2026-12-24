@@ -68,6 +68,20 @@ export const updateVillageFee = async (
   });
 };
 
+// Renaming only changes how the location is shown: students, bills and trips are linked to it
+// by id, so nothing else moves. Two locations can't share a name (case doesn't matter).
+export const renameVillage = async (villageId: number, rawName: unknown) => {
+  const name = String(rawName ?? "").trim().replace(/\s+/g, " ");
+  if (name.length < 2) throw httpError(400, "Enter the location's name");
+  if (name.length > 80) throw httpError(400, "That name is too long");
+  const village = await prisma.transportVillage.findUnique({ where: { id: villageId } });
+  if (!village) throw httpError(404, "Transport location not found");
+  if (village.name === name) return village;
+  const clash = await prisma.transportVillage.findFirst({ where: { id: { not: villageId }, name: { equals: name, mode: "insensitive" } } });
+  if (clash) throw httpError(409, `"${clash.name}" already exists`);
+  return prisma.transportVillage.update({ where: { id: villageId }, data: { name } });
+};
+
 export const toggleVillageStatus = async (villageId: number, isActive: boolean) => {
   return prisma.transportVillage.update({
     where: { id: villageId },

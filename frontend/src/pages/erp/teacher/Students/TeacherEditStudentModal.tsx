@@ -11,9 +11,9 @@ const CATEGORIES = ["GENERAL", "OBC", "SC", "ST", "EWS"].map((c) => ({ label: c 
 type Values = Record<string, string>;
 const asStrings = (v: Record<string, string | number | null>): Values => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x == null ? "" : String(x)]));
 
-// A class teacher (with editing turned on) edits their student's profile details. Reg no,
-// class, roll no, fees, transport and logins aren't here: the office keeps those.
-// Aadhaar / APAAR: the number on file is shown masked; type a new one only to add or correct it.
+// A class teacher (with editing turned on) edits one student: only the details the office
+// allowed them (roll no, transport and old dues are on the class sheet).
+// Aadhaar / APAAR: an empty box keeps the number on file.
 const TeacherEditStudentModal = ({ studentId, onClose }: { studentId: number; onClose: () => void }) => {
   const { data, isLoading, isError, error } = useGetTeacherEditFormQuery(studentId, { refetchOnMountOrArgChange: true });
   const [save, { isLoading: saving }] = useTeacherUpdateStudentMutation();
@@ -28,6 +28,7 @@ const TeacherEditStudentModal = ({ studentId, onClose }: { studentId: number; on
     }
   }, [data]);
 
+  const has = (k: string) => !!data?.fields?.includes(k);
   const set = (k: string) => (e: { target: { value: string } }) => setForm((f) => (f ? { ...f, [k]: e.target.value } : f));
   const changed = form && initial ? Object.keys(form).filter((k) => form[k] !== initial[k]) : [];
 
@@ -53,56 +54,57 @@ const TeacherEditStudentModal = ({ studentId, onClose }: { studentId: number; on
       ) : (
         <>
           <p style={{ margin: "0 0 0.8rem", fontSize: "0.86rem", color: "var(--erp-text-muted)" }}>
-            {data.student.classSection} · Roll {data.student.rollNo || "—"} · Reg no {data.student.admissionNo}. Reg no, class and roll no are changed by the office. Your changes are saved with your name.
+            {data.student.classSection} · Roll {data.student.rollNo || "—"} · Reg no {data.student.admissionNo}. Only the details the office allowed you are shown. For the whole class at once (and roll no, transport, old dues), use Class details. Your changes are saved with your name.
           </p>
-          <FormSection title="Personal">
+          {["name", "dob", "gender", "bloodGroup", "category", "nationality", "houseId"].some(has) && <FormSection title="Personal">
             <FormGrid>
-              <Input label="Full name" required value={form.name} onChange={set("name")} />
-              <Input label="Date of birth" type="date" value={form.dob} onChange={set("dob")} />
-              <Select label="Gender" options={GENDERS} placeholder="Select" value={form.gender} onChange={set("gender")} />
-              <Input label="Blood group" placeholder="e.g. O+" value={form.bloodGroup} onChange={set("bloodGroup")} />
-              <Select label="Category" options={CATEGORIES} placeholder="Select" value={form.category} onChange={set("category")} />
-              <Input label="Nationality" value={form.nationality} onChange={set("nationality")} />
-              <Select label="House" options={[{ label: "No house", value: "" }, ...data.houses.map((h) => ({ label: h.name, value: String(h.id) }))]} value={form.houseId} onChange={set("houseId")} />
+              {has("name") && <Input label="Full name" required value={form.name} onChange={set("name")} />}
+              {has("dob") && <Input label="Date of birth" type="date" value={form.dob} onChange={set("dob")} />}
+              {has("gender") && <Select label="Gender" options={GENDERS} placeholder="Select" value={form.gender} onChange={set("gender")} />}
+              {has("bloodGroup") && <Input label="Blood group" placeholder="e.g. O+" value={form.bloodGroup} onChange={set("bloodGroup")} />}
+              {has("category") && <Select label="Category" options={CATEGORIES} placeholder="Select" value={form.category} onChange={set("category")} />}
+              {has("nationality") && <Input label="Nationality" value={form.nationality} onChange={set("nationality")} />}
+              {has("houseId") && <Select label="House" options={[{ label: "No house", value: "" }, ...data.houses.map((h) => ({ label: h.name, value: String(h.id) }))]} value={form.houseId} onChange={set("houseId")} />}
             </FormGrid>
-          </FormSection>
-          <FormSection title="Family & contact">
+          </FormSection>}
+          {["fatherName", "fatherContact", "motherName", "motherContact", "contactNumber", "address", "previousSchool", "admissionDate"].some(has) && <FormSection title="Family & contact">
             <FormGrid>
-              <Input label="Father's name" value={form.fatherName} onChange={set("fatherName")} />
-              <Input label="Father's mobile" inputMode="tel" value={form.fatherContact} onChange={set("fatherContact")} />
-              <Input label="Mother's name" value={form.motherName} onChange={set("motherName")} />
-              <Input label="Mother's mobile" inputMode="tel" value={form.motherContact} onChange={set("motherContact")} />
-              <Input label="Student's mobile" inputMode="tel" value={form.contactNumber} onChange={set("contactNumber")} />
-              <Input label="Address" value={form.address} onChange={set("address")} />
-              <Input label="Previous school" value={form.previousSchool} onChange={set("previousSchool")} />
+              {has("fatherName") && <Input label="Father's name" value={form.fatherName} onChange={set("fatherName")} />}
+              {has("fatherContact") && <Input label="Father's mobile" inputMode="tel" value={form.fatherContact} onChange={set("fatherContact")} />}
+              {has("motherName") && <Input label="Mother's name" value={form.motherName} onChange={set("motherName")} />}
+              {has("motherContact") && <Input label="Mother's mobile" inputMode="tel" value={form.motherContact} onChange={set("motherContact")} />}
+              {has("contactNumber") && <Input label="Student's mobile" inputMode="tel" value={form.contactNumber} onChange={set("contactNumber")} />}
+              {has("address") && <Input label="Address" value={form.address} onChange={set("address")} />}
+              {has("previousSchool") && <Input label="Previous school" value={form.previousSchool} onChange={set("previousSchool")} />}
+              {has("admissionDate") && <Input label="Admission date" type="date" value={form.admissionDate} onChange={set("admissionDate")} />}
             </FormGrid>
-          </FormSection>
-          <FormSection title="Government IDs">
+          </FormSection>}
+          {(has("aadharNumber") || has("apaarId")) && <FormSection title="Government IDs">
             <FormGrid>
-              <Input
+              {has("aadharNumber") && <Input
                 label="Aadhaar number"
                 inputMode="numeric"
                 value={form.aadharNumber}
                 onChange={set("aadharNumber")}
                 placeholder={data.idsOnFile.aadharNumber ? `On file: ${data.idsOnFile.aadharNumber}` : "Not on file"}
                 hint="Leave empty to keep the number on file. 12 digits."
-              />
-              <Input
+              />}
+              {has("apaarId") && <Input
                 label="APAAR ID"
                 value={form.apaarId}
                 onChange={set("apaarId")}
                 placeholder={data.idsOnFile.apaarId ? `On file: ${data.idsOnFile.apaarId}` : "Not on file"}
                 hint="Leave empty to keep the ID on file."
-              />
+              />}
             </FormGrid>
-          </FormSection>
-          <FormSection title="Photo">
+          </FormSection>}
+          {has("photoUrl") && <FormSection title="Photo">
             <ImageUpload label="Passport-size photo" value={form.photoUrl} onChange={(url) => setForm((f) => (f ? { ...f, photoUrl: url } : f))} folder="school_erp/students" />
-          </FormSection>
+          </FormSection>}
           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "0.6rem", marginTop: "1rem" }}>
             <span style={{ flex: 1, fontSize: "0.85rem", color: "var(--erp-text-muted)" }}>{changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"}` : "No changes yet"}</span>
             <Button variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button isLoading={saving} disabled={!changed.length || !form.name.trim()} onClick={onSave}>Save changes</Button>
+            <Button isLoading={saving} disabled={!changed.length || (has("name") && !form.name?.trim())} onClick={onSave}>Save changes</Button>
           </div>
         </>
       )}

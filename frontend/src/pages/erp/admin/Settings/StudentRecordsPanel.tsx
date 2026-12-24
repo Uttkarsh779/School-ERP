@@ -9,6 +9,7 @@ import {
   useGetHousesQuery,
   useGetStudentEditPermissionsQuery,
   useGetTeacherEditPermissionsQuery,
+  useGetTeacherOfferableFieldsQuery,
   useSetStudentEditPermissionMutation,
   useSetTeacherEditPermissionMutation,
   useUpdateHouseMutation,
@@ -174,15 +175,75 @@ const HousesCard = ({ run, busy }: { run: Runner; busy: boolean }) => {
   );
 };
 
+// The details the office can let a class teacher edit, grouped as on the student form.
+const FIELD_GROUPS: Array<{ title: string; fields: string[]; note?: string }> = [
+  { title: "Basic details", fields: ["name", "dob", "gender", "category", "nationality", "bloodGroup", "houseId"] },
+  { title: "Family & contact", fields: ["fatherName", "fatherContact", "motherName", "motherContact", "contactNumber", "address", "previousSchool"] },
+  { title: "Government IDs", fields: ["aadharNumber", "apaarId"], note: "Teachers see the full number." },
+  { title: "School record", fields: ["rollNo", "admissionDate"] },
+  { title: "Transport", fields: ["transport"], note: "Village and vehicle trip. Only until the student's transport is first billed; after that the office changes it." },
+  { title: "Fees", fields: ["previousDues"], note: "Old dues from the old records (the opening Previous Dues bill). Saved straight away and logged; never below what's already paid." },
+  { title: "Photo", fields: ["photoUrl"], note: "Changed one student at a time." },
+];
+
+const FieldPicker = ({ title, intro, initial, labels, busy, onCancel, onSave }: {
+  title: string; intro: string; initial: string[]; labels: Record<string, string>; busy: boolean; onCancel: () => void; onSave: (fields: string[]) => void;
+}) => {
+  const all = FIELD_GROUPS.flatMap((g) => g.fields);
+  const [picked, setPicked] = useState<Set<string>>(new Set(initial));
+  const toggle = (f: string) => setPicked((p) => { const n = new Set(p); if (n.has(f)) n.delete(f); else n.add(f); return n; });
+  return (
+    <Modal title={title} size="lg" onClose={onCancel}>
+      <p style={{ ...muted, marginTop: 0 }}>{intro}</p>
+      <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.6rem" }}>
+        <Button size="sm" variant="outline" onClick={() => setPicked(new Set(all))}>Tick all</Button>
+        <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>Clear</Button>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0.9rem" }}>
+        {FIELD_GROUPS.map((g) => (
+          <fieldset key={g.title} style={{ border: "1px solid var(--erp-border)", borderRadius: 10, padding: "0.6rem 0.8rem", margin: 0 }}>
+            <legend style={{ fontWeight: 600, padding: "0 0.3rem" }}>{g.title}</legend>
+            {g.fields.map((f) => (
+              <label key={f} style={{ display: "flex", gap: "0.45rem", alignItems: "center", padding: "0.18rem 0", cursor: "pointer" }}>
+                <input type="checkbox" checked={picked.has(f)} onChange={() => toggle(f)} />
+                {labels[f] ?? f}
+              </label>
+            ))}
+            {g.note && <p style={{ ...muted, fontSize: "0.8rem", margin: "0.3rem 0 0" }}>{g.note}</p>}
+          </fieldset>
+        ))}
+      </div>
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "0.5rem", marginTop: "1rem" }}>
+        <span style={{ ...muted, flex: 1 }}>{picked.size} detail{picked.size === 1 ? "" : "s"} ticked</span>
+        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button isLoading={busy} disabled={!picked.size} onClick={() => onSave(all.filter((f) => picked.has(f)))}>Allow editing</Button>
+      </div>
+    </Modal>
+  );
+};
+
+const STATE_BADGE = {
+  ON: { tone: "success", label: "Can edit" },
+  STOPPED: { tone: "warning", label: "Stopped" },
+  OFF: { tone: "neutral", label: "Not allowed" },
+} as const;
+
 const TeachersCard = ({ run, busy, ask }: { run: Runner; busy: boolean; ask: (p: Pending) => void }) => {
   const { data: teachers = [], isLoading } = useGetTeacherEditPermissionsQuery();
+  const { data: offerable = [] } = useGetTeacherOfferableFieldsQuery();
   const [setPerm] = useSetTeacherEditPermissionMutation();
+  const [picking, setPicking] = useState<{ staffIds?: number[]; all?: boolean; name: string; initial: string[] } | null>(null);
+  const labels = Object.fromEntries(offerable.map((f) => [f.field, f.label]));
   const allowedCount = teachers.filter((t) => t.canEditStudents).length;
+  const summary = (fields: string[]) => {
+    const names = fields.map((f) => labels[f] ?? f);
+    return names.length > 6 ? `${names.slice(0, 6).join(", ")} and ${names.length - 6} more` : names.join(", ");
+  };
 
   return (
     <Card
       title="Class teachers can edit their students' details"
-      subtitle="Personal, family, contact, address, Aadhaar / APAAR, category, blood group, house and photo, for their own class only. Reg no, class, roll no, fees, transport and logins stay with the office. Every change is recorded."
+      subtitle="Tick which details each class teacher may change. They see their whole class on one page with the details filled in, correct them and save all at once. Their own class only. Reg no, class and logins stay with the office. Every change is recorded with their name."
     >
       {isLoading ? (
         <Spinner />
@@ -191,26 +252,55 @@ const TeachersCard = ({ run, busy, ask }: { run: Runner; busy: boolean; ask: (p:
       ) : (
         <>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center", marginBottom: "0.4rem" }}>
-            <span style={muted}>{allowedCount} of {teachers.length} allowed</span>
+            <span style={muted}>{allowedCount} of {teachers.length} can edit</span>
             <span style={{ flex: 1 }} />
-            <Button size="sm" variant="outline" disabled={busy || allowedCount === teachers.length}
-              onClick={() => ask({ title: "Allow all class teachers?", message: `All ${teachers.length} class teachers will be able to edit their own class's student details.`, run: () => setPerm({ allClassTeachers: true, allowed: true }).unwrap() })}>
-              Allow all
+            <Button size="sm" variant="outline" disabled={busy}
+              onClick={() => setPicking({ all: true, name: `all ${teachers.length} class teachers`, initial: teachers.find((t) => t.canEditStudents)?.fields ?? [] })}>
+              Allow all…
             </Button>
             <Button size="sm" variant="outline" disabled={busy || allowedCount === 0}
-              onClick={() => ask({ title: "Stop all class teachers?", message: "No class teacher will be able to edit student details until you allow them again.", run: () => setPerm({ allClassTeachers: true, allowed: false }).unwrap() })}>
+              onClick={() => ask({ title: "Stop all class teachers?", message: "No class teacher will be able to edit student details. Their page will say the school office has stopped it. The ticked details are kept for when you allow them again.", run: () => setPerm({ allClassTeachers: true, allowed: false }).unwrap() })}>
               Stop all
             </Button>
           </div>
-          {teachers.map((t) => (
-            <label key={t.staffId} style={{ ...row, cursor: "pointer" }}>
-              <input type="checkbox" checked={t.canEditStudents} disabled={busy}
-                onChange={(e) => run(() => setPerm({ staffIds: [t.staffId], allowed: e.target.checked }).unwrap(), e.target.checked ? `${t.name} can now edit` : `${t.name} can no longer edit`)} />
-              <strong>{t.name}</strong>
-              <span style={muted}>Class teacher of {t.classes.join(", ")}</span>
-            </label>
-          ))}
+          {teachers.map((t) => {
+            const badge = STATE_BADGE[t.state] ?? STATE_BADGE.OFF;
+            return (
+              <div key={t.staffId} style={row}>
+                <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+                  <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                    <strong>{t.name}</strong>
+                    <Badge tone={badge.tone}>{badge.label}</Badge>
+                    <span style={muted}>Class teacher of {t.classes.join(", ")}</span>
+                  </div>
+                  {t.state !== "OFF" && <div style={{ ...muted, fontSize: "0.82rem", marginTop: 2 }}>{t.state === "ON" ? "Can edit" : "Was allowed"}: {summary(t.fields)}</div>}
+                </div>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => setPicking({ staffIds: [t.staffId], name: t.name, initial: t.state === "OFF" ? [] : t.fields })}>
+                  {t.state === "ON" ? "Change details…" : "Allow…"}
+                </Button>
+                {t.canEditStudents && (
+                  <Button size="sm" variant="ghost" disabled={busy}
+                    onClick={() => run(() => setPerm({ staffIds: [t.staffId], allowed: false }).unwrap(), `${t.name} can no longer edit`)}>
+                    Stop
+                  </Button>
+                )}
+              </div>
+            );
+          })}
         </>
+      )}
+      {picking && (
+        <FieldPicker
+          title={`What may ${picking.name} edit?`}
+          intro="Tick the details they can change for the students of their own class. You can change this or stop it any time."
+          initial={picking.initial}
+          labels={labels}
+          busy={busy}
+          onCancel={() => setPicking(null)}
+          onSave={(fields) =>
+            run(() => setPerm({ ...(picking.all ? { allClassTeachers: true } : { staffIds: picking.staffIds }), allowed: true, fields }).unwrap(), picking.all ? "All class teachers can now edit" : `${picking.name} can now edit`).then(() => setPicking(null))
+          }
+        />
       )}
     </Card>
   );

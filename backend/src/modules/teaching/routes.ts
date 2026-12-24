@@ -4,6 +4,7 @@ import { asyncHandler } from "../../utils/asyncHandler";
 import { httpError } from "../../utils/httpError";
 import { getClassRoster, getStudentOverviewForTeacher } from "./studentsService";
 import { getTeacherEditForm, teacherUpdateStudent } from "../students/profileEditService";
+import { getClassSheet, saveClassSheet } from "../students/classSheetService";
 
 // Teacher-only views of the students they teach ("My Students").
 const router = Router();
@@ -19,6 +20,23 @@ router.get(
   "/students",
   asyncHandler(async (req: CustomRequest, res: Response) => {
     res.json({ success: true, data: await getClassRoster(req.user!.id, idOf(req.query.classSectionId, "classSectionId")) });
+  })
+);
+
+// Class sheet: the whole class's details the office allowed, edited and saved at once.
+router.get(
+  "/class-sheet",
+  asyncHandler(async (req: CustomRequest, res: Response) => {
+    res.json({ success: true, data: await getClassSheet(req.user!.id, idOf(req.query.classSectionId, "classSectionId")) });
+  })
+);
+router.put(
+  "/class-sheet",
+  asyncHandler(async (req: CustomRequest, res: Response) => {
+    const result = await saveClassSheet({ id: req.user!.id, role: req.user!.role }, idOf(req.body?.classSectionId, "classSectionId"), req.body ?? {});
+    // Problems on some rows: nothing saved; the sheet marks those rows.
+    if (!result.saved) return res.status(422).json({ success: false, message: result.message, data: { errors: result.errors } });
+    res.json({ success: true, message: result.message, data: result });
   })
 );
 

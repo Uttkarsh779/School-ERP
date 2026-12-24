@@ -6,6 +6,7 @@ import { getStudentHistory } from "../students/historyService";
 import { getExamAnalysis } from "../exams/analysisService";
 import { percentage } from "../attendance/reportService";
 import { healthAlertsFor } from "../studentRecords/healthService";
+import { teacherEditStateOf } from "../students/profileEditService";
 
 // "My Students" for teachers.
 // - Class teacher of a class: full view of its students (contacts, attendance, all marks).
@@ -88,13 +89,15 @@ export const getClassRoster = async (userId: number, classSectionId: number) => 
 
   // A class teacher whose editing switch is on can edit these students' details and review
   // their change requests.
-  const staff = access.mode === "CLASS_TEACHER" ? await prisma.staff.findUnique({ where: { id: access.staffId }, select: { canEditStudents: true } }) : null;
+  const staff = access.mode === "CLASS_TEACHER" ? await prisma.staff.findUnique({ where: { id: access.staffId }, select: { canEditStudents: true, studentEditFields: true } }) : null;
   const pendingRequests = staff?.canEditStudents && ids.length
     ? await prisma.studentProfileRequest.count({ where: { studentId: { in: ids }, status: "PENDING" } })
     : 0;
 
   return {
     canEdit: !!staff?.canEditStudents,
+    // ON / STOPPED (the office turned it off) / OFF, for the class teacher's banner.
+    editState: staff ? teacherEditStateOf(staff) : "OFF",
     pendingRequests,
     classSection: classSection
       ? { id: classSection.id, label: `${classSection.className} - ${classSection.section}`, classTeacher: classSection.classTeacher?.user?.name ?? null }

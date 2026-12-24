@@ -44,7 +44,34 @@ export interface TeacherPermissionRow {
   staffId: number;
   name: string;
   canEditStudents: boolean;
+  state: "ON" | "STOPPED" | "OFF";
+  fields: string[];
   classes: string[];
+}
+
+// The whole class on one page, with the details the office allowed this teacher.
+export interface ClassSheetRow {
+  id: number;
+  name: string;
+  rollNo: string;
+  admissionNo: string;
+  values: Record<string, unknown>;
+  transportLocked: boolean; // transport already billed: village changes go through the office
+  duesMinimum: number; // already paid or waived on the old dues
+}
+export interface ClassSheet {
+  classSection: { id: number; label: string };
+  state: "ON" | "STOPPED" | "OFF";
+  message?: string;
+  fields: string[];
+  labels: Record<string, string>;
+  duesBilledOn?: string | null;
+  options: {
+    houses: Array<{ id: number; name: string }>;
+    villages: Array<{ id: number; name: string; monthlyFee: number }>;
+    routes: Array<{ id: number; name: string }>;
+  } | null;
+  rows: ClassSheetRow[];
 }
 
 export interface StudentPermissionRow {
@@ -57,6 +84,7 @@ export interface StudentPermissionRow {
 
 export interface TeacherEditForm {
   student: { id: number; name: string; rollNo: string; admissionNo: string; classSection: string };
+  fields: string[];
   values: Record<string, string | number | null>;
   idsOnFile: { aadharNumber: string | null; apaarId: string | null };
   houses: Array<{ id: number; name: string; color: string | null }>;
@@ -67,7 +95,7 @@ export interface EditLogEntry {
   at: string;
   by: string;
   role: string;
-  source: "OFFICE" | "CLASS_TEACHER" | "STUDENT_REQUEST" | "BULK";
+  source: "OFFICE" | "CLASS_TEACHER" | "CLASS_SHEET" | "STUDENT_REQUEST" | "BULK";
   changes: FieldChange[];
 }
 
@@ -103,7 +131,11 @@ export const studentEditApi = erpApi.injectEndpoints({
       transformResponse: data<TeacherPermissionRow[]>,
       providesTags: ["Staff"],
     }),
-    setTeacherEditPermission: builder.mutation<{ updated: number }, { staffIds?: number[]; allClassTeachers?: boolean; allowed: boolean }>({
+    getTeacherOfferableFields: builder.query<Array<{ field: string; label: string }>, void>({
+      query: () => "students/edit-permissions/teacher-fields",
+      transformResponse: data<Array<{ field: string; label: string }>>,
+    }),
+    setTeacherEditPermission: builder.mutation<{ updated: number }, { staffIds?: number[]; allClassTeachers?: boolean; allowed: boolean; fields?: string[] }>({
       query: (body) => ({ url: "students/edit-permissions/teachers", method: "PATCH", body }),
       transformResponse: data<{ updated: number }>,
       invalidatesTags: ["Staff", "Student"],
@@ -153,6 +185,15 @@ export const studentEditApi = erpApi.injectEndpoints({
       transformResponse: data<TeacherEditForm>,
       providesTags: ["Student"],
     }),
+    getClassSheet: builder.query<ClassSheet, number>({
+      query: (classSectionId) => ({ url: "teaching/class-sheet", params: { classSectionId } }),
+      transformResponse: data<ClassSheet>,
+      providesTags: ["Student"],
+    }),
+    saveClassSheet: builder.mutation<{ message?: string }, { classSectionId: number; rows: Array<{ id: number; values: Record<string, unknown> }> }>({
+      query: (body) => ({ url: "teaching/class-sheet", method: "PUT", body }),
+      invalidatesTags: ["Student"],
+    }),
     teacherUpdateStudent: builder.mutation<{ message?: string; data: { changed: string[] } }, { id: number } & Record<string, string | number | null>>({
       query: ({ id, ...body }) => ({ url: `teaching/students/${id}`, method: "PATCH", body }),
       invalidatesTags: ["Student"],
@@ -177,5 +218,8 @@ export const {
   useReviewProfileRequestMutation,
   useGetStudentEditLogQuery,
   useGetTeacherEditFormQuery,
+  useGetTeacherOfferableFieldsQuery,
+  useGetClassSheetQuery,
+  useSaveClassSheetMutation,
   useTeacherUpdateStudentMutation,
 } = studentEditApi;

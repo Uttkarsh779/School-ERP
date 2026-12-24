@@ -22,6 +22,11 @@ export const TEACHER_FIELDS = [
   "fatherName", "fatherContact", "motherName", "motherContact", "contactNumber", "address",
   "aadharNumber", "apaarId", "previousSchool", "houseId", "photoUrl",
 ] as const;
+// What the office can tick for a class teacher: the profile details above, plus roll no,
+// admission date, transport (village and trip) and old dues. "transport" and "previousDues"
+// are edited on the class sheet only.
+export const TEACHER_OFFERABLE = [...TEACHER_FIELDS, "rollNo", "admissionDate", "transport", "previousDues"] as const;
+const SHEET_ONLY = new Set(["transport", "previousDues"]);
 export const STUDENT_FIELDS = ["fatherName", "fatherContact", "motherName", "motherContact", "contactNumber", "address", "bloodGroup", "photoUrl"] as const;
 type Field = (typeof TEACHER_FIELDS)[number];
 
@@ -31,6 +36,7 @@ export const FIELD_LABELS: Record<string, string> = {
   fatherName: "Father's name", fatherContact: "Father's mobile", motherName: "Mother's name", motherContact: "Mother's mobile",
   contactNumber: "Student's mobile", address: "Address", aadharNumber: "Aadhaar", apaarId: "APAAR ID",
   previousSchool: "Previous school", houseId: "House", photoUrl: "Photo",
+  transport: "Transport (village & trip)", previousDues: "Old dues",
 };
 
 const PHONE_FIELDS = new Set(["fatherContact", "motherContact", "contactNumber"]);
@@ -57,6 +63,20 @@ const norm = (field: string, v: unknown): string | number | null => {
 // Turns submitted form values into clean, checked values for the given fields. A field left
 // out is "no change"; an empty one clears the value (except IDs: blank means no change, so a
 // teacher who only sees the masked number can't wipe it by accident).
+// The fields this teacher may edit. Before fields could be chosen, "allowed" meant the
+// profile details, so a teacher switched on without a list keeps those.
+export const teacherFieldsOf = (staff: { studentEditFields?: string[] | null } | null | undefined): string[] => {
+  const list = (staff?.studentEditFields ?? []).filter((f) => (TEACHER_OFFERABLE as readonly string[]).includes(f));
+  return list.length ? list : [...TEACHER_FIELDS];
+};
+
+// ON: may edit now. STOPPED: was allowed, the office has turned it off. OFF: never allowed.
+export const teacherEditStateOf = (staff: { canEditStudents?: boolean; studentEditFields?: string[] | null } | null | undefined) =>
+  staff?.canEditStudents ? "ON" : staff?.studentEditFields?.length ? "STOPPED" : "OFF";
+
+export const STOPPED_MESSAGE = "Editing of student details has been stopped by the school office. Please contact the office.";
+export const NOT_ALLOWED_MESSAGE = "Editing student details isn't turned on for you. Please contact the school office.";
+
 export const cleanValues = async (raw: Record<string, unknown>, fields: readonly string[]) => {
   const out: Record<string, any> = {};
   for (const f of fields) {
@@ -72,6 +92,7 @@ export const cleanValues = async (raw: Record<string, unknown>, fields: readonly
     }
     if (v === null) {
       if (f === "name") throw httpError(400, "Name can't be empty");
+      if (f === "rollNo") throw httpError(400, "Roll no can't be empty");
       out[f] = null;
       continue;
     }
@@ -81,6 +102,19 @@ export const cleanValues = async (raw: Record<string, unknown>, fields: readonly
         const d = new Date(`${v}T00:00:00Z`);
         if (Number.isNaN(d.getTime()) || d > new Date()) throw httpError(400, "Date of birth isn't valid");
         out[f] = d;
+        break;
+      }
+      case "admissionDate": {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) throw httpError(400, "Admission date must be a date");
+        const d = new Date(`${v}T00:00:00Z`);
+        if (Number.isNaN(d.getTime()) || d > new Date()) throw httpError(400, "Admission date isn't valid");
+        out[f] = d;
+        break;
+      }
+      case "rollNo": {
+        const r = String(v);
+        if (r.length > 10) throw httpError(400, "Roll no is too long");
+        out[f] = r;
         break;
       }
       case "gender":
@@ -128,6 +162,8 @@ const diff = (before: Record<string, any>, values: Record<string, any>): Changes
   return changes;
 };
 
+export const diffValues = (before: Record<string, any>, values: Record<string, any>) => diff(before, values);
+
 export const logEdit = (db: any, actor: Actor, studentId: number, source: string, changes: Changes) =>
   Object.keys(changes).length
     ? db.studentEditLog.create({ data: { studentId, userId: actor.id, role: actor.role, source, changes } })
@@ -161,30 +197,34 @@ export const teacherEditAccess = async (userId: number, studentId: number) => {
   const student = await prisma.student.findUnique({ where: { id: studentId }, include: { classSection: true } });
   if (!student) throw httpError(404, "Student not found");
   const isClassTeacher = !!staff && student.classSection?.classTeacherId === staff.id;
-  return { staff, student, allowed: isClassTeacher && !!staff?.canEditStudents, isClassTeacher };
+  return { staff, student, allowed: isClassTeacher && !!staff?.canEditStudents, isClassTeacher, fields: teacherFieldsOf(staff), state: teacherEditStateOf(staff) };
 };
 
-// What the teacher's edit form starts from. IDs are masked: the teacher can add a missing
-// number or replace a wrong one, but doesn't read the full number on file.
+// The one-student form (mainly for the photo): the fields the office allowed this teacher,
+// apart from transport and old dues, which are on the class sheet.
+const formFieldsOf = (fields: string[]) => fields.filter((f) => !SHEET_ONLY.has(f) && f !== "rollNo");
+
 export const getTeacherEditForm = async (userId: number, studentId: number) => {
-  const { student, allowed, isClassTeacher } = await teacherEditAccess(userId, studentId);
+  const { student, allowed, isClassTeacher, fields, state } = await teacherEditAccess(userId, studentId);
   if (!isClassTeacher) throw httpError(403, "You're not this student's class teacher");
-  if (!allowed) throw httpError(403, "Editing student details isn't turned on for you. Ask the office.");
+  if (!allowed) throw httpError(403, state === "STOPPED" ? STOPPED_MESSAGE : NOT_ALLOWED_MESSAGE);
   const s: any = student;
   const houses = await prisma.house.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, color: true } });
+  const formFields = formFieldsOf(fields);
   return {
     student: { id: s.id, name: s.name, rollNo: s.rollNo, admissionNo: s.admissionNo, classSection: `${s.classSection.className} - ${s.classSection.section}` },
-    values: Object.fromEntries(TEACHER_FIELDS.map((f) => [f, ID_FIELDS.has(f) ? null : f === "dob" ? norm("dob", s.dob) : s[f] ?? null])),
-    idsOnFile: { aadharNumber: maskId(s.aadharNumber), apaarId: maskId(s.apaarId) },
+    fields: formFields,
+    values: Object.fromEntries(formFields.map((f) => [f, f === "dob" || f === "admissionDate" ? norm(f, s[f]) : s[f] ?? null])),
+    idsOnFile: { aadharNumber: s.aadharNumber ?? null, apaarId: s.apaarId ?? null },
     houses,
   };
 };
 
 export const teacherUpdateStudent = async (actor: Actor, studentId: number, raw: Record<string, unknown>) => {
-  const { allowed, isClassTeacher } = await teacherEditAccess(actor.id, studentId);
+  const { allowed, isClassTeacher, fields, state } = await teacherEditAccess(actor.id, studentId);
   if (!isClassTeacher) throw httpError(403, "You're not this student's class teacher");
-  if (!allowed) throw httpError(403, "Editing student details isn't turned on for you. Ask the office.");
-  const values = await cleanValues(raw, TEACHER_FIELDS);
+  if (!allowed) throw httpError(403, state === "STOPPED" ? STOPPED_MESSAGE : NOT_ALLOWED_MESSAGE);
+  const values = await cleanValues(raw, formFieldsOf(fields));
   return applyStudentChanges(actor, studentId, values, "CLASS_TEACHER");
 };
 
@@ -325,26 +365,37 @@ export const listClassTeacherPermissions = async () => {
   const session = await prisma.academicSession.findFirst({ where: { isCurrent: true } });
   const classes = await prisma.classSection.findMany({
     where: { ...(session ? { sessionId: session.id } : {}), classTeacherId: { not: null } },
-    select: { id: true, className: true, section: true, classTeacher: { select: { id: true, canEditStudents: true, user: { select: { name: true } } } } },
+    select: { id: true, className: true, section: true, classTeacher: { select: { id: true, canEditStudents: true, studentEditFields: true, user: { select: { name: true } } } } },
   });
-  const byStaff = new Map<number, { staffId: number; name: string; canEditStudents: boolean; classes: string[] }>();
+  const byStaff = new Map<number, { staffId: number; name: string; canEditStudents: boolean; state: string; fields: string[]; classes: string[] }>();
   for (const c of classes as any[]) {
     const t = c.classTeacher;
     if (!t) continue;
-    const row = byStaff.get(t.id) ?? { staffId: t.id, name: t.user?.name ?? "Teacher", canEditStudents: t.canEditStudents, classes: [] as string[] };
+    const row = byStaff.get(t.id) ?? { staffId: t.id, name: t.user?.name ?? "Teacher", canEditStudents: t.canEditStudents, state: teacherEditStateOf(t), fields: teacherFieldsOf(t), classes: [] as string[] };
     row.classes.push(`${c.className} ${c.section}`);
     byStaff.set(t.id, row);
   }
   return [...byStaff.values()].sort((a, b) => a.name.localeCompare(b.name));
 };
 
-export const setTeacherEditPermission = async (body: { staffIds?: unknown; allClassTeachers?: unknown; allowed?: unknown }) => {
+// Allowing needs the list of fields; stopping keeps the list, so the teacher's page can say
+// the office stopped it (and allowing again can start from the same ticks).
+export const teacherOfferableFields = () => TEACHER_OFFERABLE.map((f) => ({ field: f, label: FIELD_LABELS[f] ?? f }));
+
+export const setTeacherEditPermission = async (body: { staffIds?: unknown; allClassTeachers?: unknown; allowed?: unknown; fields?: unknown }) => {
   if (typeof body.allowed !== "boolean") throw httpError(400, "Say whether to allow or stop it");
   let ids: number[];
   if (body.allClassTeachers === true) ids = (await listClassTeacherPermissions()).map((t) => t.staffId);
   else if (Array.isArray(body.staffIds) && body.staffIds.length) ids = body.staffIds.map(Number).filter((n) => Number.isInteger(n) && n > 0);
   else throw httpError(400, "Choose the teachers");
-  const { count } = await prisma.staff.updateMany({ where: { id: { in: ids } }, data: { canEditStudents: body.allowed } });
+  let fields: string[] | undefined;
+  if (body.allowed) {
+    if (!Array.isArray(body.fields) || !body.fields.length) throw httpError(400, "Tick at least one detail the teacher may edit");
+    const bad = body.fields.filter((f) => !(TEACHER_OFFERABLE as readonly string[]).includes(String(f)));
+    if (bad.length) throw httpError(400, `Unknown detail: ${bad.join(", ")}`);
+    fields = TEACHER_OFFERABLE.filter((f) => (body.fields as unknown[]).includes(f));
+  }
+  const { count } = await prisma.staff.updateMany({ where: { id: { in: ids } }, data: { canEditStudents: body.allowed, ...(fields ? { studentEditFields: fields } : {}) } });
   return { updated: count };
 };
 

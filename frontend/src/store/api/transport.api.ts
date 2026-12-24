@@ -227,6 +227,11 @@ export const transportApi = erpApi.injectEndpoints({
       transformResponse: (res: ApiEnvelope<TransportVillage>) => res.data,
       invalidatesTags: ["Transport"],
     }),
+    renameVillage: builder.mutation<TransportVillage, { id: number; name: string }>({
+      query: ({ id, name }) => ({ url: `transport/villages/${id}/name`, method: "PATCH", body: { name } }),
+      transformResponse: (res: ApiEnvelope<TransportVillage>) => res.data,
+      invalidatesTags: ["Transport", "Student"],
+    }),
     setVillageStatus: builder.mutation<TransportVillage, { id: number; isActive: boolean }>({
       query: ({ id, isActive }) => ({ url: `transport/villages/${id}/status`, method: "PATCH", body: { isActive } }),
       transformResponse: (res: ApiEnvelope<TransportVillage>) => res.data,
@@ -264,6 +269,7 @@ export const {
   useCreateTransportRouteMutation,
   useUpdateTransportRouteMutation,
   useSetRouteVillagesMutation,
+  useRenameVillageMutation,
   useGetDailyTransportQuery,
   useGetVehiclesQuery,
   useCreateVehicleMutation,

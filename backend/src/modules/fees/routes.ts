@@ -86,6 +86,7 @@ router.get("/transport/villages", allow("transport.view", "TEACHER", "STUDENT"),
 router.post("/transport/villages", allow("fees.configure"), asyncHandler(controller.postTransportVillage));
 router.put("/transport/villages/:id/fee", allow("fees.configure"), asyncHandler(controller.putTransportVillageFee));
 router.patch("/transport/villages/:id/status", allow("fees.configure"), asyncHandler(controller.patchTransportVillageStatus));
+router.patch("/transport/villages/:id/name", allow("fees.configure"), asyncHandler(controller.patchTransportVillageName));
 router.delete("/transport/villages/:id", allow("fees.configure"), asyncHandler(controller.deleteTransportVillage));
 router.get("/transport/assignments", allow("transport.view"), asyncHandler(controller.getTransportAssignments)); // the office's roster of every student
 router.post("/transport/assignments", allow("transport.edit"), asyncHandler(controller.postAssignTransport));

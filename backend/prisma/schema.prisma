@@ -162,6 +162,7 @@ model Staff {
   bankIfsc               String?
   isExamCoordinator      Boolean             @default(false)
   canEditStudents        Boolean             @default(false) // class teacher may edit their class's student profile details
+  studentEditFields      String[]            @default([]) // which student details that class teacher may edit (kept when editing is stopped)
   isSubstitutionInCharge Boolean             @default(false)
   assignmentsCreated     Assignment[]
   classesAsClassTeacher  ClassSection[]

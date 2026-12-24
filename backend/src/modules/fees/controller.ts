@@ -669,6 +669,11 @@ export const putTransportVillageFee = async (req: CustomRequest, res: Response) 
   res.json({ success: true, data: village });
 };
 
+export const patchTransportVillageName = async (req: CustomRequest, res: Response) => {
+  const village = await transportVillageService.renameVillage(Number(req.params.id), req.body?.name);
+  res.json({ success: true, message: "Location renamed", data: village });
+};
+
 export const patchTransportVillageStatus = async (req: CustomRequest, res: Response) => {
   const villageId = Number(req.params.id);
   const { isActive } = req.body;

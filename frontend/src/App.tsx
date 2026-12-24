@@ -61,6 +61,7 @@ import StudentProfilePage from "./pages/erp/student/Profile/StudentProfilePage";
 import StudentDashboardPage from "./pages/erp/student/Dashboard/StudentDashboardPage";
 import StudentLeavePage from "./pages/erp/student/Leave/StudentLeavePage";
 import MyStudentsPage from "./pages/erp/teacher/Students/MyStudentsPage";
+import ClassSheetPage from "./pages/erp/teacher/Students/ClassSheetPage";
 import TeacherLeavePage from "./pages/erp/teacher/Leave/TeacherLeavePage";
 import AdminLeavesPage from "./pages/erp/admin/Leaves/AdminLeavesPage";
 import MyProfilePage from "./components/shared/Account/MyProfilePage";
@@ -169,6 +170,7 @@ function App() {
           <Route path="/teacher/assignments" element={<TeacherAssignmentsPage />} />
           <Route path="/teacher/notices" element={<TeacherNoticesPage />} />
           <Route path="/teacher/students" element={<MyStudentsPage />} />
+          <Route path="/teacher/students/class-sheet" element={<ClassSheetPage />} />
           <Route path="/teacher/leave" element={<TeacherLeavePage />} />
           <Route path="/teacher/my-pay" element={<MyPayPage />} />
           {/* Substitution in-charge teachers: the same page the office uses (checked on the server). */}
