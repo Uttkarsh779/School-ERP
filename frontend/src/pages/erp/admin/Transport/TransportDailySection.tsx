@@ -108,7 +108,7 @@ const TransportDailySection = () => {
 
   const t = data?.total;
   const issues = data?.issues;
-  const issueCount = issues ? issues.routeMismatch.length + issues.villagesWithoutTrip.length + issues.tripsWithoutVehicle.length + issues.onRouteWithoutVillage.length : 0;
+  const issueCount = issues ? issues.villagesWithoutTrip.length + issues.tripsWithoutVehicle.length + issues.onRouteWithoutVillage.length : 0;
   const duesRows = (data?.vehicles ?? []).filter((v) => v.tally.dues > 0);
 
   return (
@@ -352,6 +352,18 @@ const TransportDailySection = () => {
             {data.absentees.length === 0 ? <p className={styles.muted}>Nobody so far.</p> : <Table columns={absentColumns} data={data.absentees} keyField="studentId" />}
           </Card>
 
+          {issues && issues.routeMismatch.length > 0 && (
+            <Card title={`Students on a different vehicle from their village (${issues.routeMismatch.length})`} subtitle="Their own vehicle/trip is set, so they're counted there. Change it in Students & Vehicles if needed.">
+              <ul className={styles.issueList}>
+                {issues.routeMismatch.map((x) => (
+                  <li key={x.studentId}>
+                    {x.name} ({x.className} {x.section}), {x.villageName}: rides <b>{x.studentRoute}</b>, village on <b>{x.villageRoute}</b>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           {issueCount > 0 && issues && (
             <Card title={`To fix (${issueCount})`} subtitle="Transport records that don't line up. Fixing them makes the counts above right.">
               {issues.tripsWithoutVehicle.length > 0 && (
@@ -363,24 +375,11 @@ const TransportDailySection = () => {
               {issues.villagesWithoutTrip.length > 0 && (
                 <>
                   <strong>Villages not on any trip ({issues.villagesWithoutTrip.length})</strong>
-                  <p className={styles.muted}>Students here are counted by their own route only. Put the village on a trip in Trips &amp; Routes.</p>
+                  <p className={styles.muted}>Students here are counted only if they have their own vehicle/trip set. Put the village on a trip in Trips &amp; Routes.</p>
                   <ul className={styles.issueList}>
                     {issues.villagesWithoutTrip.map((x) => (
                       <li key={x.id}>
                         {x.name} — {x.students} student{x.students === 1 ? "" : "s"}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {issues.routeMismatch.length > 0 && (
-                <>
-                  <strong>Students riding a different trip from their village ({issues.routeMismatch.length})</strong>
-                  <p className={styles.muted}>These students have their own trip set, so it's used instead of their village's trip. If they ride with their village, set their trip back to Village's trip (Students → the student → Transport).</p>
-                  <ul className={styles.issueList}>
-                    {issues.routeMismatch.map((x) => (
-                      <li key={x.studentId}>
-                        {x.name} ({x.className} {x.section}), {x.villageName}: student on <b>{x.studentRoute}</b>, village on <b>{x.villageRoute}</b>
                       </li>
                     ))}
                   </ul>

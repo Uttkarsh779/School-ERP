@@ -1,7 +1,7 @@
 import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
 import { cleanOtherPlace, placeName, villageOptions } from "../transport/transportZoneService";
-import { dropTripIfVillages } from "../transport/service";
+import { tripOptions } from "../transport/service";
 import { findStaffByUserId } from "../staff/service";
 import { syncCurrentEnrollment } from "../sessions/enrollmentService";
 import { createAuditLog } from "../fees/ledgerService";
@@ -87,7 +87,7 @@ export const getClassSheet = async (userId: number, classSectionId: number) => {
   const [houses, villages, routes, billed, dues, period] = await Promise.all([
     prisma.house.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     fields.includes("transport") ? villageOptions() : [],
-    fields.includes("transport") ? prisma.transportRoute.findMany({ orderBy: { routeName: "asc" }, select: { id: true, routeName: true } }) : [],
+    fields.includes("transport") ? tripOptions() : [],
     fields.includes("transport") ? transportBilled(ids) : new Set<number>(),
     fields.includes("previousDues") ? previousDuesFor(ids) : new Map(),
     fields.includes("previousDues") ? getDuesPeriod() : null,
@@ -100,7 +100,7 @@ export const getClassSheet = async (userId: number, classSectionId: number) => {
     options: {
       houses,
       villages,
-      routes: routes.map((r: any) => ({ id: r.id, name: r.routeName })),
+      routes: routes.map((r: any) => ({ id: r.id, name: r.name })),
     },
     rows: students.map((s: any) => {
       const values: Record<string, unknown> = {};
@@ -288,7 +288,6 @@ export const saveClassSheet = async (actor: Actor, classSectionId: number, body:
             await tx.studentTransportAssignment.create({ data: { studentId: s.id, villageId, otherPlace, monthlyFee: v.monthlyFee, startDate: transportStart, status: "ACTIVE", policy: "FULL_MONTH" } });
           }
           await tx.student.update({ where: { id: s.id }, data: { transportRouteId: routeId } });
-          await dropTripIfVillages(tx, s.id);
         }
         if (p.dues !== undefined && duesHead && period) {
           const r = await setPreviousDuesTx(
@@ -328,7 +327,7 @@ export const studentTransportForm = async (userId: number, studentId: number) =>
       include: { transportAssignments: { where: { status: "ACTIVE" }, select: { villageId: true, otherPlace: true }, orderBy: { startDate: "desc" } } },
     }),
     villageOptions(),
-    prisma.transportRoute.findMany({ orderBy: { routeName: "asc" }, select: { id: true, routeName: true } }),
+    tripOptions(),
     transportBilled([studentId]),
   ]);
   return {
@@ -337,7 +336,7 @@ export const studentTransportForm = async (userId: number, studentId: number) =>
     routeId: s.transportRouteId ?? null,
     locked: billed.has(studentId),
     villages,
-    routes: routes.map((r: any) => ({ id: r.id, name: r.routeName })),
+    routes: routes.map((r: any) => ({ id: r.id, name: r.name })),
   };
 };
 

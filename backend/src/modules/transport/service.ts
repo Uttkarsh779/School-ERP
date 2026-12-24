@@ -164,21 +164,62 @@ export const updateVehicle = async (id: number, body: any) => {
   return prisma.vehicle.update({ where: { id }, data });
 };
 
-// A student rides their village's trip. Their own trip (Student.transportRouteId) is only an
-// exception: when it's the same as the village's trip it isn't kept, so the student follows the
-// village if its trip changes later.
-export const dropTripIfVillages = async (db: any, studentId: number) => {
-  const s = await db.student.findUnique({
-    where: { id: studentId },
-    select: { transportRouteId: true, transportAssignments: { where: { status: "ACTIVE" }, orderBy: { startDate: "desc" }, take: 1, select: { village: { select: { routeId: true } } } } },
-  });
-  const villageTrip = s?.transportAssignments?.[0]?.village?.routeId ?? null;
-  if (s?.transportRouteId && villageTrip === s.transportRouteId) await db.student.update({ where: { id: studentId }, data: { transportRouteId: null } });
-};
+// A student's vehicle is the trip set on them (Student.transportRouteId); until one is set they
+// count on their village's trip. Moving a trip to another vehicle moves all its students.
+export const tripLabel = (r: { routeName: string; tripNo?: number | null; vehicle?: { vehicleNo: string; vehicleType?: string | null } | null }) =>
+  [r.vehicle ? `${r.vehicle.vehicleType ? `${r.vehicle.vehicleType} ` : ""}${r.vehicle.vehicleNo}` : "No vehicle", r.tripNo ? `Trip ${r.tripNo}` : null, r.routeName].filter(Boolean).join(" · ");
+export const tripOptions = async () =>
+  (
+    await prisma.transportRoute.findMany({
+      include: { vehicle: { select: { vehicleNo: true, vehicleType: true } } },
+      orderBy: [{ tripNo: "asc" }, { routeName: "asc" }],
+    })
+  )
+    .map((r: any) => ({ id: r.id, name: tripLabel(r), isActive: r.isActive }))
+    .sort((a: any, b: any) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
 // Setting a student's own trip (null = their village's trip).
-export const assignStudentTransport = async (studentId: number, transportRouteId: number | null) => {
-  await prisma.student.update({ where: { id: studentId }, data: { transportRouteId } });
-  await dropTripIfVillages(prisma, studentId);
-  return prisma.student.findUnique({ where: { id: studentId } });
+export const assignStudentTransport = (studentId: number, transportRouteId: number | null) =>
+  prisma.student.update({ where: { id: studentId }, data: { transportRouteId } });
+
+// Students on transport with their place, their village's trip and their own trip, for the
+// "Students & Vehicles" tab.
+export const listStudentTrips = async () => {
+  const [assignments, trips] = await Promise.all([
+    prisma.studentTransportAssignment.findMany({
+      where: { status: "ACTIVE", student: { isActive: true } },
+      orderBy: { startDate: "desc" },
+      include: {
+        village: { select: { id: true, name: true, routeId: true } },
+        student: { select: { id: true, name: true, admissionNo: true, rollNo: true, transportRouteId: true, classSection: { select: { id: true, className: true, section: true } } } },
+      },
+    }),
+    tripOptions(),
+  ]);
+  const seen = new Set<number>();
+  const rows: any[] = [];
+  for (const a of assignments as any[]) {
+    if (seen.has(a.studentId)) continue;
+    seen.add(a.studentId);
+    const s = a.student;
+    rows.push({
+      id: s.id, name: s.name, admissionNo: s.admissionNo, rollNo: s.rollNo,
+      classSectionId: s.classSection?.id ?? null, className: s.classSection?.className ?? "", section: s.classSection?.section ?? "",
+      villageId: a.villageId, place: a.otherPlace || a.village?.name || "",
+      villageTripId: a.village?.routeId ?? null, ownTripId: s.transportRouteId ?? null,
+    });
+  }
+  return { rows, trips };
+};
+
+// Moves many students to one trip at once (null = back to their village's trip).
+export const setStudentsTrip = async (studentIds: unknown, routeId: unknown) => {
+  if (!Array.isArray(studentIds) || !studentIds.length) throw httpError(400, "Tick at least one student");
+  const ids = [...new Set(studentIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const rid = routeId === null || routeId === "" || routeId === undefined ? null : Number(routeId);
+  if (rid !== null && !(await prisma.transportRoute.findUnique({ where: { id: rid } }))) throw httpError(400, "Choose a trip from the list");
+  const found = await prisma.student.count({ where: { id: { in: ids }, isActive: true } });
+  if (found !== ids.length) throw httpError(400, "Some of those students aren't in the school any more. Reload and try again.");
+  const r = await prisma.student.updateMany({ where: { id: { in: ids } }, data: { transportRouteId: rid } });
+  return { moved: r.count };
 };
