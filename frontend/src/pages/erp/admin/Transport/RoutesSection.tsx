@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { Badge, Button, Card, EmptyState, FormGrid, FormSection, Input, Modal, Select, Spinner, Table } from "../../../../components/ui";
+import { Badge, Button, Card, ConfirmDialog, EmptyState, FormGrid, FormSection, Input, Modal, Select, Spinner, Table } from "../../../../components/ui";
 import type { TableColumn } from "../../../../components/ui";
 import {
   useCreateTransportRouteMutation,
@@ -10,6 +10,7 @@ import {
   useGetVillagesQuery,
   useSetRouteVillagesMutation,
   useUpdateTransportRouteMutation,
+  useDeleteTransportRouteMutation,
 } from "../../../../store/api/transport.api";
 import { useCan } from "../../../../store/permissions";
 import styles from "./AdminTransportPage.module.css";
@@ -47,6 +48,19 @@ const RoutesSection = () => {
   const [createRoute, { isLoading: isCreating }] = useCreateTransportRouteMutation();
   const [updateRoute, { isLoading: isUpdating }] = useUpdateTransportRouteMutation();
   const [setRouteVillages, { isLoading: savingVillages }] = useSetRouteVillagesMutation();
+  const [deleteRoute, { isLoading: deleting }] = useDeleteTransportRouteMutation();
+  // Delete: an empty trip asks to confirm; a trip with villages (or students) only warns.
+  const [deleting_, setDeleting] = useState<ITransportRoute | null>(null);
+  const handleDelete = async () => {
+    if (!deleting_) return;
+    try {
+      await deleteRoute(deleting_.id).unwrap();
+      toast.success(`Deleted ${deleting_.routeName}`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't delete the trip"));
+    }
+    setDeleting(null);
+  };
 
   const [vehicleFilter, setVehicleFilter] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -189,6 +203,9 @@ const RoutesSection = () => {
                 <Button type="button" size="sm" variant="outline" onClick={() => openVillages(r)}>
                   Villages
                 </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setDeleting(r)}>
+                  Delete
+                </Button>
               </div>
             ),
           },
@@ -321,6 +338,41 @@ const RoutesSection = () => {
           </div>
         </Modal>
       )}
+      {deleting_ && (() => {
+        const villageNames = (deleting_.villages ?? []).map((v) => v.name);
+        const students = deleting_._count?.students ?? 0;
+        if (villageNames.length || students) {
+          return (
+            <Modal title={`Can't delete ${deleting_.routeName}`} onClose={() => setDeleting(null)}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+                <p style={{ margin: 0, padding: "0.7rem 0.85rem", borderRadius: 8, background: "rgba(217, 119, 6, 0.08)", border: "1px solid rgba(217, 119, 6, 0.35)", color: "#92400e", fontSize: "0.9rem" }}>
+                  This trip isn&apos;t empty, so it won&apos;t be deleted.
+                  {villageNames.length > 0 && <> It still picks up <b>{villageNames.length} village{villageNames.length === 1 ? "" : "s"}</b>: {villageNames.join(", ")}. Remove them from the trip first (Villages).</>}
+                  {students > 0 && <> <b>{students} student{students === 1 ? "" : "s"}</b> have this trip on their record; change their trip first.</>}
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "0.5rem" }}>
+                  <Button type="button" variant="ghost" onClick={() => setDeleting(null)}>Close</Button>
+                  {villageNames.length > 0 && (
+                    <Button type="button" onClick={() => { const r = deleting_; setDeleting(null); openVillages(r); }}>
+                      Remove villages
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </Modal>
+          );
+        }
+        return (
+          <ConfirmDialog
+            title="Delete trip"
+            message={`Delete "${deleting_.routeName}"? It has no villages or students. This can't be undone.`}
+            confirmLabel="Delete trip"
+            isLoading={deleting}
+            onCancel={() => setDeleting(null)}
+            onConfirm={handleDelete}
+          />
+        );
+      })()}
     </Card>
   );
 };

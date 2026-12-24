@@ -9,7 +9,7 @@ export const listTransportRoutes = () =>
       vehicles: true,
       vehicle: true,
       villages: { select: { id: true, name: true, stopOrder: true, _count: { select: { assignments: { where: { status: "ACTIVE" } } } } }, orderBy: [{ stopOrder: "asc" }, { name: "asc" }] },
-      _count: { select: { students: true } },
+      _count: { select: { students: { where: { isActive: true } } } },
     },
     orderBy: [{ routeName: "asc" }],
   });
@@ -84,6 +84,36 @@ export const setRouteVillages = async (id: number, villageIds: unknown) => {
 };
 
 // Vehicles, with their trips.
+// A trip can be deleted only when nothing uses it: no villages on it and no student with it on
+// their record. Otherwise it says what to move off first, and nothing is deleted.
+export const deleteTransportRoute = async (id: number) => {
+  const route = await prisma.transportRoute.findUnique({
+    where: { id },
+    include: {
+      villages: { select: { name: true }, orderBy: { stopOrder: "asc" } },
+      _count: { select: { students: { where: { isActive: true } } } },
+    },
+  });
+  if (!route) throw httpError(404, "Route not found");
+  const villages = route.villages.map((v: any) => v.name);
+  const students = route._count.students;
+  if (villages.length || students) {
+    const parts = [
+      villages.length ? `${villages.length} village${villages.length === 1 ? "" : "s"} (${villages.slice(0, 5).join(", ")}${villages.length > 5 ? ", …" : ""})` : "",
+      students ? `${students} student${students === 1 ? "" : "s"} with this trip on their record` : "",
+    ].filter(Boolean);
+    throw httpError(409, `"${route.routeName}" can't be deleted: it still has ${parts.join(" and ")}. Remove ${villages.length ? "the villages (Villages button)" : ""}${villages.length && students ? " and " : ""}${students ? "the students (change their trip)" : ""} first.`);
+  }
+  await prisma.$transaction([
+    // Old unused vehicle link, cleared so the trip can go.
+    prisma.vehicle.updateMany({ where: { routeId: id }, data: { routeId: null } }),
+    // Students who have left keep no link to a deleted trip.
+    prisma.student.updateMany({ where: { transportRouteId: id }, data: { transportRouteId: null } }),
+    prisma.transportRoute.delete({ where: { id } }),
+  ]);
+  return { id, routeName: route.routeName };
+};
+
 export const listVehicles = () =>
   prisma.vehicle.findMany({
     include: { route: true, trips: { select: { id: true, routeName: true, tripNo: true, startTime: true, isActive: true }, orderBy: [{ tripNo: "asc" }, { routeName: "asc" }] } },

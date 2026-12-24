@@ -220,6 +220,10 @@ export const transportApi = erpApi.injectEndpoints({
       transformResponse: (res: ApiEnvelope<ITransportRoute>) => res.data,
       invalidatesTags: ["Transport"],
     }),
+    deleteTransportRoute: builder.mutation<unknown, number>({
+      query: (id) => ({ url: `transport/routes/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Transport", "Student"],
+    }),
     setRouteVillages: builder.mutation<ITransportRoute, { id: number; villageIds: number[] }>({
       query: ({ id, villageIds }) => ({ url: `transport/routes/${id}/villages`, method: "PUT", body: { villageIds } }),
       transformResponse: (res: ApiEnvelope<ITransportRoute>) => res.data,
@@ -329,6 +333,7 @@ export const {
   useCreateTransportRouteMutation,
   useUpdateTransportRouteMutation,
   useSetRouteVillagesMutation,
+  useDeleteTransportRouteMutation,
   useRenameVillageMutation,
   useGetDailyTransportQuery,
   useGetVehiclesQuery,
