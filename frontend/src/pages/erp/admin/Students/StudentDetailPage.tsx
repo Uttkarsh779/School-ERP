@@ -147,7 +147,7 @@ const StudentDetailPage = () => {
   }));
 
   const routeOptions: SelectOption[] = [
-    { label: "No Route Assigned (Walk / Self)", value: "" },
+    { label: "Village's trip (usual)", value: "" },
     ...(transportRoutes ?? []).map((r) => ({
       label: `${r.routeName}${r.stops ? ` — Stops: ${r.stops}` : ""}`,
       value: r.id,

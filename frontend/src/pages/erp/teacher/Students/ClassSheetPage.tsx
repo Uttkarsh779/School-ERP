@@ -168,7 +168,7 @@ const Sheet = ({ sheet }: { sheet: ClassSheet }) => {
                 {opts.villages.map((x) => <option key={x.id} value={x.id}>{x.isOther ? x.name : `${x.name} (₹${x.monthlyFee})`}</option>)}
               </select>
               <select aria-label={`Vehicle trip for ${row.name}`} className={`${cls} ${styles["w-sm"]}`} value={routeId} disabled={!villageId} onChange={(e) => setT(villageId, e.target.value)}>
-                <option value="">Trip</option>
+                <option value="">Village&apos;s trip</option>
                 {opts.routes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </div>
