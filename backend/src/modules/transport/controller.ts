@@ -10,6 +10,7 @@ import {
   listTransportRoutes,
   listVehicles,
   setRouteVillages,
+  deleteTransportRoute,
   updateTransportRoute,
   updateVehicle,
 } from "./service";
@@ -27,6 +28,11 @@ export const postTransportRoute = async (req: CustomRequest, res: Response): Pro
 export const patchTransportRoute = async (req: CustomRequest, res: Response): Promise<void> => {
   const route = await updateTransportRoute(Number(req.params.id), req.body ?? {});
   res.status(200).json({ success: true, data: route });
+};
+
+export const deleteRoute = async (req: CustomRequest, res: Response): Promise<void> => {
+  const r = await deleteTransportRoute(Number(req.params.id));
+  res.status(200).json({ success: true, message: `Deleted ${r.routeName}`, data: r });
 };
 
 export const putRouteVillages = async (req: CustomRequest, res: Response): Promise<void> => {

@@ -8,6 +8,7 @@ import {
   getVehicles,
   patchAssignStudent,
   patchTransportRoute,
+  deleteRoute,
   patchVehicle,
   postEndStudentTransport,
   postTransportRoute,
@@ -29,6 +30,7 @@ router.get("/daily", allow("transport.view"), asyncHandler(getDaily));
 
 router.post("/routes", allow("transport.edit"), asyncHandler(postTransportRoute));
 router.patch("/routes/:id", allow("transport.edit"), asyncHandler(patchTransportRoute));
+router.delete("/routes/:id", allow("transport.edit"), asyncHandler(deleteRoute));
 router.put("/routes/:id/villages", allow("transport.edit"), asyncHandler(putRouteVillages));
 
 router.post("/vehicles", allow("transport.edit"), asyncHandler(postVehicle));
