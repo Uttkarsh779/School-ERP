@@ -36,6 +36,25 @@ export interface UpdateVehicleInput extends Partial<CreateVehicleInput> {
   id: number;
 }
 
+// Students on transport with their village's trip and their own trip (GET /transport/student-trips).
+export interface StudentTripRow {
+  id: number;
+  name: string;
+  admissionNo: string;
+  rollNo: number | null;
+  classSectionId: number | null;
+  className: string;
+  section: string;
+  villageId: number;
+  place: string;
+  villageTripId: number | null;
+  ownTripId: number | null;
+}
+export interface StudentTrips {
+  rows: StudentTripRow[];
+  trips: Array<{ id: number; name: string; isActive: boolean }>;
+}
+
 // Daily transport report (GET /transport/daily).
 export interface TransportTally {
   students: number;
@@ -220,6 +239,16 @@ export const transportApi = erpApi.injectEndpoints({
       transformResponse: (res: ApiEnvelope<ITransportRoute>) => res.data,
       invalidatesTags: ["Transport"],
     }),
+    getStudentTrips: builder.query<StudentTrips, void>({
+      query: () => "transport/student-trips",
+      transformResponse: (res: ApiEnvelope<StudentTrips>) => res.data,
+      providesTags: ["Transport", "Student"],
+    }),
+    setStudentsTrip: builder.mutation<{ moved: number }, { studentIds: number[]; routeId: number | null }>({
+      query: (body) => ({ url: "transport/student-trips", method: "PATCH", body }),
+      transformResponse: (res: ApiEnvelope<{ moved: number }>) => res.data,
+      invalidatesTags: ["Transport", "Student"],
+    }),
     deleteTransportRoute: builder.mutation<unknown, number>({
       query: (id) => ({ url: `transport/routes/${id}`, method: "DELETE" }),
       invalidatesTags: ["Transport", "Student"],
@@ -334,6 +363,8 @@ export const {
   useUpdateTransportRouteMutation,
   useSetRouteVillagesMutation,
   useDeleteTransportRouteMutation,
+  useGetStudentTripsQuery,
+  useSetStudentsTripMutation,
   useRenameVillageMutation,
   useGetDailyTransportQuery,
   useGetVehiclesQuery,

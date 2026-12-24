@@ -11,6 +11,8 @@ import {
   listVehicles,
   setRouteVillages,
   deleteTransportRoute,
+  listStudentTrips,
+  setStudentsTrip,
   updateTransportRoute,
   updateVehicle,
 } from "./service";
@@ -33,6 +35,15 @@ export const patchTransportRoute = async (req: CustomRequest, res: Response): Pr
 export const deleteRoute = async (req: CustomRequest, res: Response): Promise<void> => {
   const r = await deleteTransportRoute(Number(req.params.id));
   res.status(200).json({ success: true, message: `Deleted ${r.routeName}`, data: r });
+};
+
+export const getStudentTrips = async (_req: CustomRequest, res: Response): Promise<void> => {
+  res.status(200).json({ success: true, data: await listStudentTrips() });
+};
+
+export const patchStudentTrips = async (req: CustomRequest, res: Response): Promise<void> => {
+  const r = await setStudentsTrip(req.body?.studentIds, req.body?.routeId);
+  res.status(200).json({ success: true, message: `Moved ${r.moved} student${r.moved === 1 ? "" : "s"}`, data: r });
 };
 
 export const putRouteVillages = async (req: CustomRequest, res: Response): Promise<void> => {

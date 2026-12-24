@@ -9,6 +9,8 @@ import {
   patchAssignStudent,
   patchTransportRoute,
   deleteRoute,
+  getStudentTrips,
+  patchStudentTrips,
   patchVehicle,
   postEndStudentTransport,
   postTransportRoute,
@@ -36,6 +38,8 @@ router.put("/routes/:id/villages", allow("transport.edit"), asyncHandler(putRout
 router.post("/vehicles", allow("transport.edit"), asyncHandler(postVehicle));
 router.patch("/vehicles/:id", allow("transport.edit"), asyncHandler(patchVehicle));
 
+router.get("/student-trips", allow("transport.view"), asyncHandler(getStudentTrips));
+router.patch("/student-trips", allow("transport.edit"), asyncHandler(patchStudentTrips));
 router.patch("/assign-student", allow("transport.edit"), asyncHandler(patchAssignStudent));
 router.post("/students/:studentId/end", allow("transport.edit"), asyncHandler(postEndStudentTransport));
 

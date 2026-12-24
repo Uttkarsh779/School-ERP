@@ -8,14 +8,16 @@ import { useLazyGetTransportRowsQuery } from "../../../../store/api/exports.api"
 import { useCan } from "../../../../store/permissions";
 import { AdminTransportVillagesSection } from "./AdminTransportVillagesSection";
 import RoutesSection from "./RoutesSection";
+import StudentVehiclesSection from "./StudentVehiclesSection";
 import TransportDailySection from "./TransportDailySection";
 import VehiclesSection from "./VehiclesSection";
 import styles from "./AdminTransportPage.module.css";
 
-type Tab = "daily" | "villages" | "routes" | "vehicles";
+type Tab = "daily" | "villages" | "students" | "routes" | "vehicles";
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "daily", label: "Daily Transport" },
   { key: "villages", label: "Locations & Student Assignments" },
+  { key: "students", label: "Students & Vehicles" },
   { key: "routes", label: "Trips & Routes" },
   { key: "vehicles", label: "Vehicles & Drivers" },
 ];
@@ -78,6 +80,7 @@ const AdminTransportPage = () => {
 
       {activeTab === "daily" && <TransportDailySection />}
       {activeTab === "villages" && <AdminTransportVillagesSection />}
+      {activeTab === "students" && <StudentVehiclesSection />}
       {activeTab === "routes" && <RoutesSection />}
       {activeTab === "vehicles" && <VehiclesSection />}
     </div>

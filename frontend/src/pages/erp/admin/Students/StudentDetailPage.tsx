@@ -149,7 +149,7 @@ const StudentDetailPage = () => {
   const routeOptions: SelectOption[] = [
     { label: "Village's trip (usual)", value: "" },
     ...(transportRoutes ?? []).map((r) => ({
-      label: `${r.routeName}${r.stops ? ` — Stops: ${r.stops}` : ""}`,
+      label: [r.vehicle ? `${r.vehicle.vehicleType ? `${r.vehicle.vehicleType} ` : ""}${r.vehicle.vehicleNo}` : "No vehicle", r.tripNo ? `Trip ${r.tripNo}` : null, r.routeName].filter(Boolean).join(" · "),
       value: r.id,
     })),
   ];

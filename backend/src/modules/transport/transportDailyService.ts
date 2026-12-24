@@ -1,3 +1,4 @@
+import { tripLabel } from "./service";
 import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
 
@@ -57,7 +58,7 @@ export const getDailyTransport = async (query: Record<string, unknown>) => {
 
   const [vehicles, routes, villages, assignments, transportHead] = await Promise.all([
     prisma.vehicle.findMany({ orderBy: [{ vehicleType: "asc" }, { vehicleNo: "asc" }] }),
-    prisma.transportRoute.findMany({ orderBy: [{ tripNo: "asc" }, { routeName: "asc" }] }),
+    prisma.transportRoute.findMany({ include: { vehicle: { select: { vehicleNo: true, vehicleType: true } } }, orderBy: [{ tripNo: "asc" }, { routeName: "asc" }] }),
     prisma.transportVillage.findMany({ orderBy: [{ stopOrder: "asc" }, { name: "asc" }] }),
     prisma.studentTransportAssignment.findMany({
       where: {
@@ -127,7 +128,7 @@ export const getDailyTransport = async (query: Record<string, unknown>) => {
     if (ownRoute && villageRoute && ownRoute.id !== villageRoute.id) {
       mismatches.push({
         studentId: s.id, name: s.name, className: s.classSection?.className ?? "", section: s.classSection?.section ?? "",
-        villageName: village?.name ?? "", studentRoute: ownRoute.routeName, villageRoute: villageRoute.routeName,
+        villageName: village?.name ?? "", studentRoute: tripLabel(ownRoute), villageRoute: tripLabel(villageRoute),
       });
     }
     const vehicle = route?.vehicleId ? vehicleById.get(route.vehicleId) ?? null : null;
