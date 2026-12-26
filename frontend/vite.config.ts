@@ -19,11 +19,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["pwa-icons/icon.svg"],
+      includeAssets: ["pwa-icons/icon-192.png", "pwa-icons/icon-512.png", "pwa-icons/icon-512-maskable.png", "pwa-icons/apple-touch-icon.png"],
       manifest: {
-        name: "Ram Raj Singh International School — ERP",
-        short_name: "RRS Intl School",
-        description: "RRS Intl School management system",
+        name: "RRS International School ERP",
+        short_name: "RRS ERP",
+        description: "RRS International School ERP management system",
         // Installed app opens on the ERP login (already signed-in users are sent on to
         // their dashboard); the school website stays reachable from the login link.
         // `id` stays "/" so existing installs keep the same app identity.
@@ -33,10 +33,9 @@ export default defineConfig({
         background_color: "#ffffff",
         theme_color: "#0f2a47",
         icons: [
-          // Placeholder icons — replace with the school's real branded
-          // 192/512 PNG (+ a maskable PNG) before real deployment.
-          { src: "/pwa-icons/icon.svg", sizes: "192x192", type: "image/svg+xml" },
-          { src: "/pwa-icons/icon.svg", sizes: "512x512", type: "image/svg+xml" },
+          { src: "/pwa-icons/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/pwa-icons/icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "/pwa-icons/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
       workbox: {
