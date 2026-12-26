@@ -16,7 +16,12 @@ export const listStudents = (classSectionId?: number) =>
       classSection: true,
       house: houseSelect,
       transportRoute: { select: { id: true, routeName: true } },
-      transportAssignments: { where: { status: "ACTIVE" }, orderBy: { startDate: "desc" }, take: 1, select: { otherPlace: true, village: { select: { name: true } } } },
+      transportAssignments: {
+        where: { status: "ACTIVE" },
+        orderBy: { startDate: "desc" },
+        take: 1,
+        select: { otherPlace: true, village: { select: { name: true, route: { select: { id: true, routeName: true } } } } },
+      },
     },
     orderBy: [{ classSectionId: "asc" }, { rollNo: "asc" }],
   });
@@ -29,14 +34,27 @@ const transportRouteInclude = {
   },
 } as const;
 
+const activeTransportInclude = {
+  where: { status: "ACTIVE" as const },
+  orderBy: { startDate: "desc" as const },
+  take: 1,
+  select: {
+    otherPlace: true,
+    village: { select: { id: true, name: true, route: transportRouteInclude } },
+  },
+};
+
 export const getStudentById = (id: number) =>
   prisma.student.findUnique({
     where: { id },
-    include: { classSection: true, transportRoute: transportRouteInclude, house: houseSelect },
+    include: { classSection: true, transportRoute: transportRouteInclude, transportAssignments: activeTransportInclude, house: houseSelect },
   });
 
 export const getStudentByUserId = (userId: number) =>
-  prisma.student.findUnique({ where: { userId }, include: { classSection: true, transportRoute: transportRouteInclude, house: houseSelect } });
+  prisma.student.findUnique({
+    where: { userId },
+    include: { classSection: true, transportRoute: transportRouteInclude, transportAssignments: activeTransportInclude, house: houseSelect },
+  });
 
 // Shared shape for the optional profile fields on both create and update — keeps the
 // two functions from drifting out of sync as fields get added.

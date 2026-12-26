@@ -62,7 +62,7 @@ const AssignStudentSection = () => {
       render: (student) => (
         <Select
           options={routeOptions}
-          placeholder="Not using transport"
+          placeholder="Village's trip (default)"
           value={student.transportRouteId ?? ""}
           disabled={savingStudentId === student.id}
           onChange={(event) => handleAssign(student.id, event.target.value)}

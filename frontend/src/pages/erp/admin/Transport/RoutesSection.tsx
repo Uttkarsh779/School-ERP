@@ -179,12 +179,12 @@ const RoutesSection = () => {
     {
       key: "students",
       label: "Students",
-      sortValue: (r) => (r.villages ?? []).reduce((t, v) => t + (v._count?.assignments ?? 0), 0),
+      sortValue: (r) => r.studentCount ?? (r.villages ?? []).reduce((t, v) => t + (v._count?.assignments ?? 0), 0),
       render: (r) => {
-        const viaVillages = (r.villages ?? []).reduce((t, v) => t + (v._count?.assignments ?? 0), 0);
+        const count = r.studentCount ?? (r.villages ?? []).reduce((t, v) => t + (v._count?.assignments ?? 0), 0);
         return (
-          <span title={`${viaVillages} students live in this trip's villages; ${r._count?.students ?? 0} students have this route on their record`}>
-            <Badge tone="info">{viaVillages}</Badge>
+          <span title={`${count} student${count === 1 ? "" : "s"} riding this trip (village default + reassigned students)`}>
+            <Badge tone="info">{count}</Badge>
           </span>
         );
       },
