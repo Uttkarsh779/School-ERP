@@ -41,7 +41,7 @@ export const getStudentDashboard = async (userId: number) => {
     })
     .then((exam) => (exam ? getExamAnalysis(exam.id) : null));
 
-  const [classSection, transportAssignments, slots, monthRecords, overall, recentRecords, homework] = await Promise.all([
+  const [classSection, transportAssignments, ownRoute, slots, monthRecords, overall, recentRecords, homework] = await Promise.all([
     prisma.classSection.findUnique({
       where: { id: classSectionId },
       include: { session: { select: { id: true, name: true } }, classTeacher: { select: { user: { select: { name: true } } } } },
@@ -50,8 +50,33 @@ export const getStudentDashboard = async (userId: number) => {
       where: { studentId: base.id, status: "ACTIVE" },
       orderBy: { startDate: "desc" },
       take: 1,
-      include: { village: { select: { name: true } } },
+      include: {
+        village: {
+          select: {
+            name: true,
+            route: {
+              select: {
+                routeName: true,
+                tripNo: true,
+                startTime: true,
+                vehicle: { select: { vehicleNo: true, vehicleType: true, driverName: true, driverContact: true } },
+              },
+            },
+          },
+        },
+      },
     }),
+    base.transportRouteId
+      ? prisma.transportRoute.findUnique({
+          where: { id: base.transportRouteId },
+          select: {
+            routeName: true,
+            tripNo: true,
+            startTime: true,
+            vehicle: { select: { vehicleNo: true, vehicleType: true, driverName: true, driverContact: true } },
+          },
+        })
+      : Promise.resolve(null),
     prisma.timetableSlot.findMany({
       where: { classSectionId, dayOfWeek: today.dayOfWeek },
       orderBy: { periodNumber: "asc" },
@@ -148,6 +173,7 @@ export const getStudentDashboard = async (userId: number) => {
 
   const cs: any = student.classSection;
   const transport: any = (student as any).transportAssignments?.[0];
+  const resolvedRoute = ownRoute ?? transport?.village?.route ?? null;
 
   return {
     hasStudentProfile: true as const,
@@ -155,8 +181,19 @@ export const getStudentDashboard = async (userId: number) => {
     profileExtras: {
       sessionName: cs?.session?.name ?? null,
       classTeacherName: cs?.classTeacher?.user?.name ?? null,
-      transport: transport
-        ? { villageName: placeName(transport), startDate: transport.startDate, policy: transport.policy }
+      transport: transport || resolvedRoute
+        ? {
+            villageName: transport ? placeName(transport) : null,
+            startDate: transport?.startDate ?? null,
+            policy: transport?.policy ?? null,
+            routeName: resolvedRoute?.routeName ?? null,
+            tripNo: resolvedRoute?.tripNo ?? null,
+            startTime: resolvedRoute?.startTime ?? null,
+            vehicleNo: resolvedRoute?.vehicle?.vehicleNo ?? null,
+            vehicleType: resolvedRoute?.vehicle?.vehicleType ?? null,
+            driverName: resolvedRoute?.vehicle?.driverName ?? null,
+            driverContact: resolvedRoute?.vehicle?.driverContact ?? null,
+          }
         : null,
     },
     todaySchedule: slots.map((s: any) => ({

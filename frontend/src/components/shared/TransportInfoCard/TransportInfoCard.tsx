@@ -21,7 +21,9 @@ const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-IN", 
 // A student uses school transport when they have a bus route and/or an active village
 // (fee-location) assignment; both are shown, and a missing half is called out.
 const TransportInfoCard = ({ student, activeAssignment, onAssignTransport }: TransportInfoCardProps) => {
-  const route = student.transportRoute;
+  const villageRoute = student.transportAssignments?.[0]?.village?.route ?? null;
+  const route = student.transportRoute ?? villageRoute;
+  const usingVillageTrip = !student.transportRoute && !!villageRoute;
 
   if (!route && !activeAssignment) {
     return (
@@ -49,6 +51,7 @@ const TransportInfoCard = ({ student, activeAssignment, onAssignTransport }: Tra
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
           <Badge tone="success">Using school transport</Badge>
           {!route && <Badge tone="warning">No vehicle route assigned</Badge>}
+          {usingVillageTrip && <Badge tone="info">Village&apos;s trip</Badge>}
           {!activeAssignment && <Badge tone="warning">No village / fee location</Badge>}
         </div>
         {onAssignTransport && (

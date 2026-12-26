@@ -2,17 +2,41 @@ import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
 
 // Routes = trips. Each route is one morning trip of a vehicle (vehicleId + tripNo), with the
-// villages it picks up in stop order and a live count of students on it.
-export const listTransportRoutes = () =>
-  prisma.transportRoute.findMany({
-    include: {
-      vehicles: true,
-      vehicle: true,
-      villages: { select: { id: true, name: true, stopOrder: true, _count: { select: { assignments: { where: { status: "ACTIVE" } } } } }, orderBy: [{ stopOrder: "asc" }, { name: "asc" }] },
-      _count: { select: { students: { where: { isActive: true } } } },
-    },
-    orderBy: [{ routeName: "asc" }],
-  });
+// villages it picks up in stop order and a live count of students riding it (student's own
+// trip overrides their village's trip).
+export const listTransportRoutes = async () => {
+  const [routes, assignments] = await Promise.all([
+    prisma.transportRoute.findMany({
+      include: {
+        vehicles: true,
+        vehicle: true,
+        villages: { select: { id: true, name: true, stopOrder: true, _count: { select: { assignments: { where: { status: "ACTIVE" } } } } }, orderBy: [{ stopOrder: "asc" }, { name: "asc" }] },
+        _count: { select: { students: { where: { isActive: true } } } },
+      },
+      orderBy: [{ routeName: "asc" }],
+    }),
+    prisma.studentTransportAssignment.findMany({
+      where: { status: "ACTIVE", student: { isActive: true } },
+      orderBy: { startDate: "desc" },
+      select: {
+        studentId: true,
+        student: { select: { transportRouteId: true } },
+        village: { select: { routeId: true } },
+      },
+    }),
+  ]);
+
+  const counts = new Map<number, number>();
+  const seen = new Set<number>();
+  for (const a of assignments as Array<{ studentId: number; student: { transportRouteId: number | null }; village: { routeId: number | null } | null }>) {
+    if (seen.has(a.studentId)) continue;
+    seen.add(a.studentId);
+    const effectiveRouteId = a.student.transportRouteId ?? a.village?.routeId ?? null;
+    if (effectiveRouteId !== null) counts.set(effectiveRouteId, (counts.get(effectiveRouteId) ?? 0) + 1);
+  }
+
+  return routes.map((r: any) => ({ ...r, studentCount: counts.get(r.id) ?? 0 }));
+};
 
 export const getTransportRouteById = (id: number) => prisma.transportRoute.findUnique({ where: { id } });
 

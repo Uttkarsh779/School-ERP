@@ -324,8 +324,9 @@ const StudentDetailPage = () => {
               const pct = history?.attendance.overall.percentage ?? null;
               const latest = history?.exams[0];
               const due = history ? Number(history.fees.summary.totalOutstanding) : null;
+              const effectiveRoute = student.transportRoute ?? student.transportAssignments?.[0]?.village?.route ?? null;
               const transport =
-                history?.transport.find((t) => t.status === "ACTIVE")?.villageName ?? (student.transportRoute ? student.transportRoute.routeName : null);
+                history?.transport.find((t) => t.status === "ACTIVE")?.villageName ?? (effectiveRoute ? effectiveRoute.routeName : null);
               // Tap a figure to open its tab
               return [
                 {
@@ -507,7 +508,7 @@ const StudentDetailPage = () => {
           studentId={student.id}
           studentName={student.name}
           currentLabel={
-            [student.transportRoute?.routeName, history?.transport.find((t) => t.status === "ACTIVE")?.villageName].filter(Boolean).join(" · ") || null
+            [(student.transportRoute ?? student.transportAssignments?.[0]?.village?.route)?.routeName, history?.transport.find((t) => t.status === "ACTIVE")?.villageName].filter(Boolean).join(" · ") || null
           }
           onClose={() => setIsEndTransportOpen(false)}
         />

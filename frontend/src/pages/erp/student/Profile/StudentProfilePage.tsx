@@ -102,7 +102,7 @@ const StudentProfilePage = () => {
   }
 
   const classLabel = profile.classSection ? `${profile.classSection.className} - ${profile.classSection.section}` : null;
-  const route = profile.transportRoute;
+  const route = profile.transportRoute ?? profile.transportAssignments?.[0]?.village?.route ?? null;
   const usesTransport = !!(extras?.transport || route);
 
   return (
