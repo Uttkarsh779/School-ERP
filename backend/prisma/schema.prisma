@@ -1167,10 +1167,11 @@ model CalendarEvent {
 }
 
 model CalendarSetting {
-  id           Int      @id @default(1)
-  sundayOff    Boolean  @default(true)
-  offSaturdays Int[]    @default([])
-  updatedAt    DateTime @default(now()) @updatedAt
+  id            Int      @id @default(1)
+  sundayOff     Boolean  @default(true)
+  offSaturdays  Int[]    @default([])
+  periodsPerDay Int      @default(8)
+  updatedAt     DateTime @default(now()) @updatedAt
 }
 
 model DocumentSetting {

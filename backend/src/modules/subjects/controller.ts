@@ -4,9 +4,11 @@ import { findStaffByUserId } from "../staff/service";
 import {
   assignTeacherToSubject,
   createSubject,
+  deleteSubject,
   listSubjects,
   listSubjectsForTeacher,
   unassignTeacherFromSubject,
+  updateSubject,
 } from "./service";
 
 // Strip passwordHash from each assigned teacher's nested user before a subject leaves the API.
@@ -49,6 +51,17 @@ export const postSubject = async (req: CustomRequest, res: Response): Promise<vo
   }
   const subject = await createSubject(Number(classSectionId), name);
   res.status(201).json({ success: true, data: sanitize(subject) });
+};
+
+export const patchSubject = async (req: CustomRequest, res: Response): Promise<void> => {
+  const { name } = req.body ?? {};
+  const subject = await updateSubject(Number(req.params.id), name);
+  res.status(200).json({ success: true, data: sanitize(subject) });
+};
+
+export const removeSubject = async (req: CustomRequest, res: Response): Promise<void> => {
+  const deleted = await deleteSubject(Number(req.params.id));
+  res.status(200).json({ success: true, message: `Deleted ${deleted.name}`, data: deleted });
 };
 
 export const postAssignTeacher = async (req: CustomRequest, res: Response): Promise<void> => {

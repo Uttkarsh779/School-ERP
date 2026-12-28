@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import {
@@ -24,7 +24,13 @@ import {
   useCreateSubjectMutation,
   useGetSubjectsQuery,
 } from "../../../../store/api/subjects.api";
-import { useGetClassTimetableQuery, useLazyGetAllTimetablesQuery, useUpsertTimetableSlotMutation } from "../../../../store/api/timetable.api";
+import {
+  useGetClassTimetableQuery,
+  useGetTimetableSettingsQuery,
+  useLazyGetAllTimetablesQuery,
+  useUpdateTimetableSettingsMutation,
+  useUpsertTimetableSlotMutation,
+} from "../../../../store/api/timetable.api";
 import styles from "./AdminTimetablePage.module.css";
 
 interface SlotFormValues {
@@ -66,9 +72,30 @@ const AdminTimetablePage = () => {
   );
 
   const { data: site } = useGetPublicWebsiteDataQuery();
+  const { data: timetableSettings } = useGetTimetableSettingsQuery();
+  const [updateTimetableSettings, { isLoading: isSavingPeriods }] = useUpdateTimetableSettingsMutation();
+  const periodsPerDay = timetableSettings?.periodsPerDay ?? 8;
+  const [periodsInput, setPeriodsInput] = useState("8");
+  useEffect(() => {
+    if (timetableSettings?.periodsPerDay) setPeriodsInput(String(timetableSettings.periodsPerDay));
+  }, [timetableSettings?.periodsPerDay]);
+
   const [fetchAll, { isFetching: isLoadingAll }] = useLazyGetAllTimetablesQuery();
   const [printTeacherId, setPrintTeacherId] = useState("");
   const selectedClass = classSections?.find((c) => c.id === csId);
+
+  const handleSavePeriods = async () => {
+    const n = Number(periodsInput);
+    if (!Number.isInteger(n) || n < 1 || n > 16) {
+      return void toast.error("Enter a whole number between 1 and 16");
+    }
+    try {
+      await updateTimetableSettings({ periodsPerDay: n }).unwrap();
+      toast.success(`Periods per day updated to ${n}`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Couldn't update periods per day"));
+    }
+  };
 
   // Print: this class, every class, one teacher, or every teacher (one per page).
   const printAll = async (by: "class" | "teacher", staffId?: number) => {
@@ -80,7 +107,7 @@ const AdminTimetablePage = () => {
         return void toast.info(`${name} has no periods in the timetable yet`);
       }
       if (list.length === 0) return void toast.info("No timetable has been set up yet");
-      printTimetables(list, { school: site?.settings, documentTitle: by === "class" ? "Class timetables" : "Teacher timetables" });
+      printTimetables(list, { school: site?.settings, documentTitle: by === "class" ? "Class timetables" : "Teacher timetables", periodCount: periodsPerDay });
     } catch (err) {
       toast.error(getErrorMessage(err, "Couldn't load the timetables"));
     }
@@ -89,7 +116,7 @@ const AdminTimetablePage = () => {
     selectedClass &&
     printTimetables(
       [{ title: `${selectedClass.className} - ${selectedClass.section}`, subtitle: "Class timetable", kind: "class", slots: slots ?? [] }],
-      { school: site?.settings }
+      { school: site?.settings, periodCount: periodsPerDay }
     );
 
   const [upsertSlot, { isLoading: isSavingSlot }] = useUpsertTimetableSlotMutation();
@@ -173,7 +200,27 @@ const AdminTimetablePage = () => {
 
   return (
     <div>
-      <PageHeader title="Class Weekly Timetable" subtitle="Manage and assign weekly periods for each class section" />
+      <PageHeader
+        title="Class Weekly Timetable"
+        subtitle="Manage and assign weekly periods for each class section"
+        actions={
+          <div style={{ display: "flex", gap: "0.5rem", alignItems: "flex-end", flexWrap: "wrap" }}>
+            <div style={{ width: "130px" }}>
+              <Input
+                label="Periods / day"
+                type="number"
+                min={1}
+                max={16}
+                value={periodsInput}
+                onChange={(e) => setPeriodsInput(e.target.value)}
+              />
+            </div>
+            <Button variant="outline" isLoading={isSavingPeriods} onClick={handleSavePeriods}>
+              Save periods
+            </Button>
+          </div>
+        }
+      />
 
       <Card title="Print / Save as PDF">
         <div style={{ display: "flex", gap: "0.6rem", alignItems: "flex-end", flexWrap: "wrap" }}>
@@ -281,7 +328,12 @@ const AdminTimetablePage = () => {
             {isLoadingSlots ? (
               <Spinner />
             ) : (
-              <TimetableGrid slots={slots ?? []} editable onCellClick={openCellEditor} />
+              <TimetableGrid
+                slots={slots ?? []}
+                periodCount={Math.max(periodsPerDay, ...(slots ?? []).map((s) => s.periodNumber))}
+                editable
+                onCellClick={openCellEditor}
+              />
             )}
           </>
         )}

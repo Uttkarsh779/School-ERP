@@ -2,13 +2,15 @@ import { Router } from "express";
 import { authenticateToken, authorizeRoles } from "../../middleware/auth";
 import { allow, SCHOOL_WIDE } from "../../config/permissions";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { deleteSlot, getClassTimetable, getMyTimetable, postTimetableSlot } from "./controller";
+import { deleteSlot, getClassTimetable, getMyTimetable, getSettings, patchSettings, postTimetableSlot } from "./controller";
 import { listTimetableForCurrentSession } from "./service";
 
 const router = Router();
 
 router.use(authenticateToken);
 
+router.get("/settings", asyncHandler(getSettings));
+router.patch("/settings", allow("academics.edit"), asyncHandler(patchSettings));
 router.get(
   "/",
   authorizeRoles([...SCHOOL_WIDE, "TEACHER", "STUDENT"]),

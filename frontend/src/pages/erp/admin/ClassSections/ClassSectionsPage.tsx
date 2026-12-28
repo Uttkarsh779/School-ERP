@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
   Badge,
@@ -44,6 +45,7 @@ const getErrorMessage = (err: unknown, fallback: string) => {
 
 const ClassSectionsPage = () => {
   const can = useCan();
+  const navigate = useNavigate();
   // "" = current session (server default); next year's classes can be managed before switching.
   const [sessionFilter, setSessionFilter] = useState("");
   const { data: classSections, isLoading, isError } = useGetClassSectionsQuery(sessionFilter ? { sessionId: Number(sessionFilter) } : undefined);
@@ -173,6 +175,9 @@ const ClassSectionsPage = () => {
       label: "Actions",
       render: (row) => (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+          <Button size="sm" variant="outline" onClick={() => navigate(`/admin/class-sections/${row.id}/subjects`)}>
+            Subjects
+          </Button>
           <Button size="sm" variant="outline" onClick={() => openEditModal(row)}>
             Edit
           </Button>

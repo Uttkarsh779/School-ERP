@@ -6,8 +6,10 @@ import { getStudentByUserId } from "../students/service";
 import { getAllocatedStaffId } from "../subjects/service";
 import {
   deleteTimetableSlot,
+  getTimetableSettings,
   listTimetableForClass,
   listTimetableForStaff,
+  updateTimetableSettings,
   upsertTimetableSlot,
 } from "./service";
 import { isSchoolWide } from "../../config/permissions";
@@ -95,4 +97,13 @@ export const postTimetableSlot = async (req: CustomRequest, res: Response): Prom
 export const deleteSlot = async (req: CustomRequest, res: Response): Promise<void> => {
   await deleteTimetableSlot(Number(req.params.id));
   res.status(200).json({ success: true, message: "Slot cleared" });
+};
+
+export const getSettings = async (_req: CustomRequest, res: Response): Promise<void> => {
+  res.status(200).json({ success: true, data: await getTimetableSettings() });
+};
+
+export const patchSettings = async (req: CustomRequest, res: Response): Promise<void> => {
+  const data = await updateTimetableSettings(req.body?.periodsPerDay);
+  res.status(200).json({ success: true, data });
 };

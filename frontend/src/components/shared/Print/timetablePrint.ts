@@ -30,8 +30,8 @@ const cell = (slot: ITimetableSlot | undefined, kind: PrintTimetable["kind"]) =>
   return `<td><b>${esc(slot.subject.name)}</b>${second ? `<div>${esc(second)}</div>` : ""}${slot.room ? `<div class="room">${room(slot.room)}</div>` : ""}</td>`;
 };
 
-const page = (t: PrintTimetable, school: PrintSchool, session?: string | null) => {
-  const periodCount = Math.max(8, ...t.slots.map((s) => s.periodNumber));
+const page = (t: PrintTimetable, school: PrintSchool, session?: string | null, configuredPeriods = 8) => {
+  const periodCount = Math.max(configuredPeriods, ...t.slots.map((s) => s.periodNumber));
   const find = (day: number, period: number) => t.slots.find((s) => s.dayOfWeek === day && s.periodNumber === period);
   const rows = Array.from({ length: periodCount }, (_, i) => i + 1)
     .map((p) => `<tr><th class="p">Period ${p}</th>${DAYS.map((d) => cell(find(d.value, p), t.kind)).join("")}</tr>`)
@@ -54,7 +54,7 @@ const page = (t: PrintTimetable, school: PrintSchool, session?: string | null) =
   </section>`;
 };
 
-export const printTimetables = (timetables: PrintTimetable[], opts: { school?: PrintSchool | null; session?: string | null; documentTitle?: string }) => {
+export const printTimetables = (timetables: PrintTimetable[], opts: { school?: PrintSchool | null; session?: string | null; documentTitle?: string; periodCount?: number }) => {
   const school = opts.school ?? {};
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(opts.documentTitle ?? (timetables.length === 1 ? `Timetable — ${timetables[0].title}` : "Timetables"))}</title>
 <style>
@@ -83,7 +83,7 @@ export const printTimetables = (timetables: PrintTimetable[], opts: { school?: P
   .sign { display: inline-block; text-align: center; min-width: 150px; color: #1b2430; }
   .sign span { display: block; border-top: 1px solid #1b2430; margin-bottom: 3px; }
 </style></head><body>
-${timetables.map((t) => page(t, school, opts.session)).join("")}
+${timetables.map((t) => page(t, school, opts.session, opts.periodCount ?? 8)).join("")}
 </body></html>`;
   printHtml(html);
 };

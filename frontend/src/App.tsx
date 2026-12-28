@@ -14,6 +14,7 @@ import DashboardPage from "./pages/erp/admin/Dashboard/DashboardPage";
 import SessionsPage from "./pages/erp/admin/Sessions/SessionsPage";
 import SessionSetupPage from "./pages/erp/admin/Sessions/SessionSetupPage";
 import ClassSectionsPage from "./pages/erp/admin/ClassSections/ClassSectionsPage";
+import ClassSubjectsPage from "./pages/erp/admin/ClassSections/ClassSubjectsPage";
 import StaffPage from "./pages/erp/admin/Staff/StaffPage";
 import StudentsPage from "./pages/erp/admin/Students/StudentsPage";
 import StudentDetailPage from "./pages/erp/admin/Students/StudentDetailPage";
@@ -122,6 +123,7 @@ function App() {
           <Route path="/admin/sessions" element={<RequirePermission perm="academics.view"><SessionsPage /></RequirePermission>} />
           <Route path="/admin/sessions/setup" element={<RequirePermission perm="owner"><SessionSetupPage /></RequirePermission>} />
           <Route path="/admin/class-sections" element={<RequirePermission perm="academics.edit"><ClassSectionsPage /></RequirePermission>} />
+          <Route path="/admin/class-sections/:id/subjects" element={<RequirePermission perm="academics.edit"><ClassSubjectsPage /></RequirePermission>} />
           <Route path="/admin/staff" element={<RequirePermission perm="staff.view"><StaffPage /></RequirePermission>} />
           <Route path="/admin/students" element={<RequirePermission perm="students.view"><StudentsPage /></RequirePermission>} />
           <Route path="/admin/students/:id" element={<RequirePermission perm="students.view"><StudentDetailPage /></RequirePermission>} />

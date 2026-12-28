@@ -18,6 +18,16 @@ export const subjectsApi = erpApi.injectEndpoints({
       transformResponse: (res: ApiEnvelope<ISubject>) => res.data,
       invalidatesTags: ["Subject"],
     }),
+    updateSubject: builder.mutation<ISubject, { id: number; name: string }>({
+      query: ({ id, name }) => ({ url: `subjects/${id}`, method: "PATCH", body: { name } }),
+      transformResponse: (res: ApiEnvelope<ISubject>) => res.data,
+      invalidatesTags: ["Subject", "Timetable"],
+    }),
+    deleteSubject: builder.mutation<{ id: number; name: string }, number>({
+      query: (id) => ({ url: `subjects/${id}`, method: "DELETE" }),
+      transformResponse: (res: ApiEnvelope<{ id: number; name: string }>) => res.data,
+      invalidatesTags: ["Subject", "Timetable"],
+    }),
     assignSubjectTeacher: builder.mutation<ISubject, { subjectId: number; staffId: number }>({
       query: ({ subjectId, staffId }) => ({ url: `subjects/${subjectId}/teacher`, method: "POST", body: { staffId } }),
       transformResponse: (res: ApiEnvelope<ISubject>) => res.data,
@@ -34,6 +44,8 @@ export const subjectsApi = erpApi.injectEndpoints({
 export const {
   useGetSubjectsQuery,
   useCreateSubjectMutation,
+  useUpdateSubjectMutation,
+  useDeleteSubjectMutation,
   useAssignSubjectTeacherMutation,
   useUnassignSubjectTeacherMutation,
 } = subjectsApi;

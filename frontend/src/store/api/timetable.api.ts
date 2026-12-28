@@ -17,6 +17,16 @@ export interface UpsertTimetableSlotInput {
 
 export const timetableApi = erpApi.injectEndpoints({
   endpoints: (builder) => ({
+    getTimetableSettings: builder.query<{ periodsPerDay: number }, void>({
+      query: () => "timetable/settings",
+      transformResponse: (res: ApiEnvelope<{ periodsPerDay: number }>) => res.data,
+      providesTags: ["Timetable"],
+    }),
+    updateTimetableSettings: builder.mutation<{ periodsPerDay: number }, { periodsPerDay: number }>({
+      query: (body) => ({ url: "timetable/settings", method: "PATCH", body }),
+      transformResponse: (res: ApiEnvelope<{ periodsPerDay: number }>) => res.data,
+      invalidatesTags: ["Timetable"],
+    }),
     getClassTimetable: builder.query<ITimetableSlot[], { classSectionId: number }>({
       query: (params) => ({ url: "timetable", params }),
       transformResponse: (res: ApiEnvelope<ITimetableSlot[]>) => res.data,
@@ -47,6 +57,8 @@ export const timetableApi = erpApi.injectEndpoints({
 });
 
 export const {
+  useGetTimetableSettingsQuery,
+  useUpdateTimetableSettingsMutation,
   useGetClassTimetableQuery,
   useGetMyTimetableQuery,
   useLazyGetAllTimetablesQuery,

@@ -1,4 +1,5 @@
 import { prisma } from "../../config/prisma";
+import { httpError } from "../../utils/httpError";
 
 // Today in India as a date-only value (substitution dates are stored as UTC midnight).
 const todayDate = () => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())}T00:00:00.000Z`);
@@ -6,6 +7,42 @@ const todayDate = () => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone:
 const withDetails = {
   include: { subject: true, staff: { include: { user: true } } },
 } as const;
+
+const ensureCalendarSetting = async () =>
+  (await prisma.calendarSetting.findUnique({ where: { id: 1 } })) ?? prisma.calendarSetting.create({ data: { id: 1 } });
+
+export const getTimetableSettings = async () => {
+  const s = await ensureCalendarSetting();
+  return { periodsPerDay: s.periodsPerDay };
+};
+
+export const updateTimetableSettings = async (rawPeriods: unknown) => {
+  const n = Number(rawPeriods);
+  if (!Number.isInteger(n) || n < 1 || n > 16) {
+    throw httpError(400, "Periods per day must be a whole number between 1 and 16");
+  }
+  const conflict = await prisma.timetableSlot.findFirst({
+    where: {
+      periodNumber: { gt: n },
+      classSection: { session: { isCurrent: true } },
+      OR: [{ staffId: { not: null } }, { subjectId: { not: null } }],
+    },
+    orderBy: { periodNumber: "desc" },
+    select: {
+      periodNumber: true,
+      classSection: { select: { className: true, section: true } },
+    },
+  });
+  if (conflict) {
+    throw httpError(
+      409,
+      `Cannot reduce periods per day to ${n}: Period ${conflict.periodNumber} is already assigned in ${conflict.classSection.className} - ${conflict.classSection.section}. Clear those timetable slots first.`
+    );
+  }
+  await ensureCalendarSetting();
+  const s = await prisma.calendarSetting.update({ where: { id: 1 }, data: { periodsPerDay: n } });
+  return { periodsPerDay: s.periodsPerDay };
+};
 
 export const listTimetableForClass = (classSectionId: number) =>
   prisma.timetableSlot.findMany({
