@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Badge,
   Button,
@@ -40,6 +41,7 @@ import styles from "./ConstructionExpensePage.module.css";
 const EMPTY_FILTERS: ConstructionExpenseFilters = { sortBy: "expenseDate", sortOrder: "desc", includeVoid: false };
 
 const ConstructionExpensePage = () => {
+  const navigate = useNavigate();
   const [filters, setFilters] = useState<ConstructionExpenseFilters>(EMPTY_FILTERS);
   const [searchInput, setSearchInput] = useState("");
   const [formExpense, setFormExpense] = useState<ConstructionExpense | "new" | null>(null);
@@ -151,6 +153,9 @@ const ConstructionExpensePage = () => {
         subtitle="Track spending on school building and construction projects"
         actions={
           <div className={styles.headerActions}>
+            <Button type="button" variant="ghost" icon={<Icon name="arrowLeft" size={16} />} onClick={() => navigate("/admin/accounts")}>
+              Back to Expenses
+            </Button>
             <Button type="button" variant="outline" onClick={() => setShowProjects(true)}>
               Manage Projects
             </Button>
