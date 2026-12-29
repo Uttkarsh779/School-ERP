@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { Button, Card, EmptyState, Input, PageHeader, Select, Spinner } from "../../../../components/ui";
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Spinner } from "../../../../components/ui";
 import ClassRegisterView from "../../admin/Attendance/ClassRegisterView";
 import tabStyles from "../../admin/Attendance/AdminAttendancePage.module.css";
 import type { SelectOption } from "../../../../components/ui";
@@ -45,6 +45,7 @@ const TeacherAttendancePage = () => {
   const dayOff = calendar ? dayOffReason(calendar.events, calendar.settings, date, "STUDENTS") : null;
   const [statuses, setStatuses] = useState<Record<number, AttendanceStatus>>({});
   const [lastResults, setLastResults] = useState<MarkAttendanceResult[] | null>(null);
+  const [savedCounts, setSavedCounts] = useState<{ PRESENT: number; ABSENT: number; LATE: number; LEAVE: number } | null>(null);
   const [tab, setTab] = useState<"mark" | "register">(searchParams.get("tab") === "register" ? "register" : "mark");
   const [monthValue, setMonthValue] = useState(todayIso().slice(0, 7));
 
@@ -102,6 +103,7 @@ const TeacherAttendancePage = () => {
     }
     setStatuses(next);
     setLastResults(null);
+    setSavedCounts(null);
   }, [students, attendanceRecords, attendanceFetching]);
 
   useEffect(() => {
@@ -122,6 +124,7 @@ const TeacherAttendancePage = () => {
 
   const setStatus = (studentId: number, status: AttendanceStatus) => {
     setStatuses((prev) => ({ ...prev, [studentId]: status }));
+    setSavedCounts(null);
   };
 
   const markAllPresent = () => {
@@ -129,6 +132,7 @@ const TeacherAttendancePage = () => {
     const next: Record<number, AttendanceStatus> = {};
     for (const student of students) next[student.id] = "PRESENT";
     setStatuses(next);
+    setSavedCounts(null);
   };
 
   const handleSave = async () => {
@@ -143,6 +147,7 @@ const TeacherAttendancePage = () => {
       setLastResults(results);
       const failures = results.filter((r) => !r.success);
       if (failures.length === 0) {
+        setSavedCounts(counts);
         toast.success("Attendance saved for the whole class.");
       } else {
         toast.error(`${failures.length} of ${results.length} student(s) could not be saved.`);
@@ -157,6 +162,15 @@ const TeacherAttendancePage = () => {
     (students ?? []).forEach((s) => map.set(s.id, s.name));
     return map;
   }, [students]);
+
+  const counts = useMemo(() => {
+    const c = { PRESENT: 0, ABSENT: 0, LATE: 0, LEAVE: 0 };
+    for (const s of students ?? []) {
+      const st = statuses[s.id] ?? "PRESENT";
+      c[st] += 1;
+    }
+    return c;
+  }, [students, statuses]);
 
   const failures = (lastResults ?? []).filter((r) => !r.success);
 
@@ -320,6 +334,15 @@ const TeacherAttendancePage = () => {
           <EmptyState title="No students in this class" description="Once students are added to this class, they'll show up here." />
         ) : (
           <>
+            {savedCounts && (
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", padding: "0.85rem 1rem 0.25rem" }}>
+                <strong style={{ fontSize: "0.85rem" }}>Saved:</strong>
+                <Badge tone="success">Present: {savedCounts.PRESENT}</Badge>
+                <Badge tone="danger">Absent: {savedCounts.ABSENT}</Badge>
+                <Badge tone="warning">Late: {savedCounts.LATE}</Badge>
+                <Badge tone="info">Leave: {savedCounts.LEAVE}</Badge>
+              </div>
+            )}
             <div className={styles.tableWrapper}>
               <table className={styles.table}>
                 <thead>

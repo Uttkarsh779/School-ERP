@@ -1,23 +1,20 @@
 import { useState } from "react";
 import { PageHeader } from "../../../../components/ui";
 import DefaultersSection from "./DefaultersSection";
+import MarkAttendanceSection from "./MarkAttendanceSection";
 import MonthlyReportSection from "./MonthlyReportSection";
 import styles from "./AdminAttendancePage.module.css";
 
-type Tab = "defaulters" | "monthly";
+type Tab = "mark" | "defaulters" | "monthly";
 
-/**
- * Admin attendance INSIGHTS view — read-only reporting (defaulters + monthly
- * summary). Marking daily attendance is a teacher-facing flow built elsewhere.
- */
 const AdminAttendancePage = () => {
   const [tab, setTab] = useState<Tab>("defaulters");
 
   return (
     <div className={styles.page}>
       <PageHeader
-        title="Attendance insights"
-        subtitle="Review attendance defaulters and monthly class-wise reports"
+        title="Attendance"
+        subtitle="Mark class attendance when a teacher is away, or review defaulters and monthly reports"
       />
 
       <div className={styles.tabs} role="tablist">
@@ -39,9 +36,18 @@ const AdminAttendancePage = () => {
         >
           Monthly report
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "mark"}
+          className={[styles.tab, tab === "mark" ? styles.tabActive : ""].join(" ")}
+          onClick={() => setTab("mark")}
+        >
+          Mark attendance
+        </button>
       </div>
 
-      {tab === "defaulters" ? <DefaultersSection /> : <MonthlyReportSection />}
+      {tab === "defaulters" ? <DefaultersSection /> : tab === "monthly" ? <MonthlyReportSection /> : <MarkAttendanceSection />}
     </div>
   );
 };
