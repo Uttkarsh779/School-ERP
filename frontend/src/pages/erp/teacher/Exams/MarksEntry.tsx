@@ -92,7 +92,7 @@ const MarksEntry = ({
   };
 
   const submit = async () => {
-    if (!maxOk) return toast.error("Enter the maximum marks for this subject first");
+    if (!maxOk) return toast.error("Enter the full marks for this subject first");
     if (errors) return toast.error(`Fix the ${errors} highlighted mark${errors === 1 ? "" : "s"} first`);
     const rows = sorted.flatMap((s): EnterExamResultInput[] => {
       const value = (marks[s.id] ?? "").trim();
@@ -151,7 +151,7 @@ const MarksEntry = ({
           <section className={styles.panel}>
             <div className={styles.maxRow}>
               <Input
-                label="Maximum marks"
+                label="Full marks"
                 type="number"
                 inputMode="numeric"
                 min={1}

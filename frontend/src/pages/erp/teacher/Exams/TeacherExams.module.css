@@ -164,7 +164,7 @@
   display: block;
   font-weight: 700;
   font-size: 0.98rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .examMeta {
@@ -467,7 +467,7 @@
   min-width: 0;
   font-weight: 600;
   font-size: 0.92rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .who small {
@@ -532,6 +532,24 @@
   background: var(--erp-warning-bg);
   border-color: var(--erp-warning);
   color: var(--erp-warning);
+}
+
+@media (max-width: 540px) {
+  .studentRow {
+    flex-wrap: wrap;
+    gap: 0.45rem 0.6rem;
+    padding: 0.7rem 0.1rem;
+  }
+
+  .who {
+    flex: 1 1 calc(100% - 3rem);
+  }
+
+  .markInput {
+    margin-left: 2.7rem;
+    flex: 1;
+    max-width: 7rem;
+  }
 }
 
 .saveBar {
