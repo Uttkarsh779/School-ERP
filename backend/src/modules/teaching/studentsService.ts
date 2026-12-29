@@ -51,6 +51,7 @@ export const getClassRoster = async (userId: number, classSectionId: number) => 
       },
     }),
   ]);
+  students.sort((a: any, b: any) => a.rollNo.localeCompare(b.rollNo, undefined, { numeric: true }) || a.name.localeCompare(b.name));
   const ids = students.map((s: any) => s.id);
 
   const [monthRows, overallRows, latestExam, alerts] = await Promise.all([

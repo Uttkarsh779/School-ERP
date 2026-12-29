@@ -8,8 +8,8 @@ import { syncCurrentEnrollment } from "../sessions/enrollmentService";
 
 const houseSelect = { select: { id: true, name: true, color: true } } as const;
 
-export const listStudents = (classSectionId?: number) =>
-  prisma.student.findMany({
+export const listStudents = async (classSectionId?: number) => {
+  const rows = await prisma.student.findMany({
     where: classSectionId ? { classSectionId } : undefined,
     // Bus and current fee location, for the printed student list.
     include: {
@@ -25,6 +25,13 @@ export const listStudents = (classSectionId?: number) =>
     },
     orderBy: [{ classSectionId: "asc" }, { rollNo: "asc" }],
   });
+  return rows.sort(
+    (a, b) =>
+      a.classSectionId - b.classSectionId ||
+      a.rollNo.localeCompare(b.rollNo, undefined, { numeric: true }) ||
+      a.name.localeCompare(b.name)
+  );
+};
 
 // Route (trip) with its vehicle — what families need: vehicle number, driver and phone.
 const transportRouteInclude = {

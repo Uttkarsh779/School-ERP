@@ -179,6 +179,7 @@ export const listSubmissions = async (actor: Actor, assignmentId: number) => {
     prisma.student.findMany({ where: { classSectionId: a.classSectionId, isActive: true }, orderBy: { rollNo: "asc" }, select: { id: true, name: true, rollNo: true } }),
     prisma.homeworkSubmission.findMany({ where: { assignmentId }, include: { checkedByUser: { select: { name: true } } } }),
   ]);
+  students.sort((a: any, b: any) => a.rollNo.localeCompare(b.rollNo, undefined, { numeric: true }) || a.name.localeCompare(b.name));
   const byStudent = new Map(subs.map((s: any) => [s.studentId, s]));
   return {
     assignment: a,

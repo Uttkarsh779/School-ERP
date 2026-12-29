@@ -14,12 +14,18 @@ export const upsertAttendanceEntry = (
     update: { status, markedByUserId },
   });
 
-export const getAttendanceForClassDate = (classSectionId: number, date: Date) =>
-  prisma.attendance.findMany({
+export const getAttendanceForClassDate = async (classSectionId: number, date: Date) => {
+  const rows = await prisma.attendance.findMany({
     where: { classSectionId, date },
     include: { student: true },
     orderBy: { student: { rollNo: "asc" } },
   });
+  return rows.sort(
+    (a, b) =>
+      a.student.rollNo.localeCompare(b.student.rollNo, undefined, { numeric: true }) ||
+      a.student.name.localeCompare(b.student.name)
+  );
+};
 
 export const getStudentAttendanceRecords = (studentId: number, from?: Date, to?: Date) =>
   prisma.attendance.findMany({
