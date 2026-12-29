@@ -1,5 +1,6 @@
 import { prisma } from "../../config/prisma";
 import { httpError } from "../../utils/httpError";
+import { byClassOrder } from "../sessions/rolloverService";
 
 // Class lists default to the current session, so once next year's classes exist the
 // dropdowns don't show every class twice. "all" returns every session (history screens).
@@ -8,12 +9,14 @@ const currentSessionFilter = async () => {
   return current ? { sessionId: current.id } : {};
 };
 
-export const listClassSections = async (sessionId?: number | "all") =>
-  prisma.classSection.findMany({
+export const listClassSections = async (sessionId?: number | "all") => {
+  const rows = await prisma.classSection.findMany({
     where: sessionId === "all" ? undefined : sessionId ? { sessionId } : await currentSessionFilter(),
     include: { classTeacher: { include: { user: true } }, _count: { select: { students: true } } },
     orderBy: [{ className: "asc" }, { section: "asc" }],
   });
+  return rows.sort(byClassOrder);
+};
 
 // A teacher is class teacher of one class in a session (next year's classes are a new session).
 const assertOneClassPerTeacher = async (staffId: number | null | undefined, sessionId: number, exceptId?: number) => {
@@ -54,8 +57,8 @@ export const getClassSectionById = (id: number) => prisma.classSection.findUniqu
 // A teacher's own class section(s) — either classes they're the class teacher of
 // (used for attendance/dashboard) OR classes where they're assigned to teach a
 // subject (used for exams — a subject teacher isn't necessarily the class teacher).
-export const listClassSectionsForTeacher = async (staffId: number) =>
-  prisma.classSection.findMany({
+export const listClassSectionsForTeacher = async (staffId: number) => {
+  const rows = await prisma.classSection.findMany({
     where: {
       ...(await currentSessionFilter()),
       OR: [
@@ -67,6 +70,8 @@ export const listClassSectionsForTeacher = async (staffId: number) =>
     include: { _count: { select: { students: true } } },
     orderBy: [{ className: "asc" }, { section: "asc" }],
   });
+  return rows.sort(byClassOrder);
+};
 
 export const isClassTeacherOfSection = async (staffId: number, classSectionId: number): Promise<boolean> => {
   const classSection = await getClassSectionById(classSectionId);

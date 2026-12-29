@@ -38,6 +38,7 @@ const DefaultersTab = ({ onCollect }: { onCollect?: (studentId: number) => void 
   const [classId, setClassId] = useState("");
   const [search, setSearch] = useState("");
   const [minDays, setMinDays] = useState("");
+  const [minAmount, setMinAmount] = useState("");
   const [show, setShow] = useState<"all" | "overdue">("all");
   const { data, isLoading, isError, refetch } = useGetFeeDefaultersQuery({
     ...(classId ? { classSectionId: Number(classId) } : {}),
@@ -48,12 +49,14 @@ const DefaultersTab = ({ onCollect }: { onCollect?: (studentId: number) => void 
 
   const rows: Defaulter[] = useMemo(() => {
     const q = search.toLowerCase().trim();
+    const minAmt = minAmount.trim() ? Number(minAmount) : 0;
     return ((data ?? []) as Defaulter[])
       .filter((d) => d.totalDue > 0)
       .filter((d) => !q || d.studentName.toLowerCase().includes(q) || d.admissionNo.toLowerCase().includes(q))
       .filter((d) => !minDays || (d.isOverdue !== false && d.daysOverdue >= Number(minDays)))
+      .filter((d) => !minAmt || !Number.isFinite(minAmt) || d.totalDue >= minAmt)
       .sort((a, b) => b.totalDue - a.totalDue);
-  }, [data, search, minDays]);
+  }, [data, search, minDays, minAmount]);
 
   const total = rows.reduce((s, r) => s + r.totalDue, 0);
   const overdueRows = rows.filter((r) => r.isOverdue !== false);
@@ -65,6 +68,7 @@ const DefaultersTab = ({ onCollect }: { onCollect?: (studentId: number) => void 
       show === "all" ? "All unpaid fees" : "Only overdue",
       cls ? `Class ${classLabel(cls)}` : "All classes",
       minDays ? `Overdue ${minDays}+ days` : "Any overdue period",
+      ...(minAmount.trim() && Number(minAmount) > 0 ? [`Due ${inr(Number(minAmount))}+`] : []),
       ...(search.trim() ? [`Search "${search.trim()}"`] : []),
     ];
     printDefaultersReport(rows, { school: site?.settings, filters, preparedBy: me?.name ?? null, allDues: show === "all" });
@@ -162,6 +166,14 @@ const DefaultersTab = ({ onCollect }: { onCollect?: (studentId: number) => void 
               { label: "60 days", value: "60" },
               { label: "90 days", value: "90" },
             ]}
+          />
+          <Input
+            label="Min due (₹)"
+            type="number"
+            min={0}
+            value={minAmount}
+            onChange={(e) => setMinAmount(e.target.value)}
+            placeholder="e.g. 5000"
           />
           <div className={styles.wide}>
             <Input label="Search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Student name or admission no…" />

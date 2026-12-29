@@ -233,7 +233,7 @@ export const cancelCertificate = async (actor: { id: number }, id: number, reaso
       include: withUser,
     });
     // Undo "left school" if this TC set it.
-    if (cert.type === "TRANSFER" && (cert.data as any)?.markedLeft === "yes") {
+    if (cert.studentId && cert.type === "TRANSFER" && (cert.data as any)?.markedLeft === "yes") {
       await tx.student.update({ where: { id: cert.studentId }, data: { isActive: true } });
       await tx.studentEnrollment.updateMany({
         where: { studentId: cert.studentId, remarks: `TC ${cert.serialNo}` },
@@ -242,6 +242,73 @@ export const cancelCertificate = async (actor: { id: number }, id: number, reaso
     }
     return updated;
   });
+};
+
+// Record a Transfer Certificate for a student who already left before the school started
+// using this software (not registered in the Student table).
+export const recordPastTc = async (actor: { id: number }, body: any) => {
+  const serialNo = String(body?.serialNo ?? "").trim();
+  if (!serialNo) throw httpError(400, "Enter the TC serial number");
+  if (serialNo.length > 60) throw httpError(400, "TC serial number is too long");
+
+  const issueDate = String(body?.issueDate ?? "").trim() || todayIso();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || Number.isNaN(Date.parse(issueDate))) {
+    throw httpError(400, "Pick a valid issue date");
+  }
+
+  const studentName = String(body?.studentName ?? "").trim();
+  if (!studentName) throw httpError(400, "Enter the student's name");
+
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const fmtOptDate = (v: unknown) => {
+    const s = str(v);
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? isoToDmy(s) : s;
+  };
+  const dobRaw = str(body?.dob);
+  const dobDate = /^\d{4}-\d{2}-\d{2}$/.test(dobRaw) ? new Date(`${dobRaw}T00:00:00.000Z`) : null;
+  const classLastStudied = str(body?.classLastStudied);
+  const data: Record<string, string> = {
+    studentName,
+    fatherName: str(body?.fatherName),
+    motherName: str(body?.motherName),
+    admissionNo: str(body?.admissionNo),
+    admissionDate: fmtOptDate(body?.admissionDate),
+    dob: fmtOptDate(dobRaw),
+    dobWords: dobDate && !Number.isNaN(dobDate.getTime()) ? dateInWords(dobDate) : "",
+    gender: str(body?.gender),
+    category: str(body?.category),
+    nationality: str(body?.nationality) || "Indian",
+    apaarId: str(body?.apaarId),
+    classLastStudied,
+    className: classLastStudied,
+    lastExamResult: str(body?.lastExamResult),
+    subjects: str(body?.subjects),
+    promotion: str(body?.promotion),
+    feeDues: str(body?.feeDues),
+    conduct: str(body?.conduct) || "Good",
+    applicationDate: fmtOptDate(body?.applicationDate),
+    reason: str(body?.reason),
+    remarks: str(body?.remarks),
+    address: str(body?.address),
+    pastRecord: "yes",
+  };
+
+  try {
+    return await prisma.studentCertificate.create({
+      data: {
+        serialNo,
+        type: "TRANSFER",
+        studentId: null,
+        issueDate: new Date(`${issueDate}T00:00:00.000Z`),
+        data,
+        issuedByUserId: actor.id,
+      },
+      include: withUser,
+    });
+  } catch (err: any) {
+    if (err?.code === "P2002") throw httpError(409, `A certificate with serial number "${serialNo}" already exists`);
+    throw err;
+  }
 };
 
 export const listStudentCertificates = (studentId: number) =>

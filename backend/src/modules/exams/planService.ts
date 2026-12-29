@@ -4,6 +4,7 @@ import { httpError } from "../../utils/httpError";
 import { findStaffByUserId } from "../staff/service";
 import { isClassTeacherOfSection } from "../classSections/service";
 import { isTeacherAssignedToSubject } from "../subjects/service";
+import { byClassOrder } from "../sessions/rolloverService";
 import { assertCoordinator, isCoordinator } from "./permissions";
 import { schemeForClass } from "./schemeService";
 import { assertExamTermOpen } from "./resultService";
@@ -55,6 +56,7 @@ export const listPlan = async (actor: Actor, sessionId?: number) => {
       hasDateSheet: Array.isArray((e.dateSheet as any)?.entries) && (e.dateSheet as any).entries.length > 0,
     });
   }
+  for (const g of groups.values()) g.exams.sort(byClassOrder);
   return [...groups.values()];
 };
 

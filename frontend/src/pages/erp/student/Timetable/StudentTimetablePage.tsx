@@ -47,7 +47,7 @@ const StudentTimetablePage = () => {
       ) : !slots || slots.length === 0 ? (
         <EmptyState title="No timetable published yet" description="Your class schedule will appear here once set up." />
       ) : (
-        <TimetableGrid slots={slots} periodCount={Math.max(periodsPerDay, ...slots.map((s) => s.periodNumber))} />
+        <TimetableGrid slots={slots} periodCount={Math.max(periodsPerDay, ...slots.filter((s) => s.subjectId || s.staffId).map((s) => s.periodNumber))} />
       )}
     </div>
   );

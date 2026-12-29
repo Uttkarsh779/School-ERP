@@ -3,6 +3,7 @@ import { httpError } from "../../utils/httpError";
 import { findStaffByUserId } from "../staff/service";
 import { isClassTeacherOfSection } from "../classSections/service";
 import { isTeacherAssignedToSubject } from "../subjects/service";
+import { byClassOrder } from "../sessions/rolloverService";
 import { assertPublisher, canPublish, isCoordinator } from "./permissions";
 import { FALLBACK_SCHEME, gradeFor, listSchemes, passedFor, schemeForClass, type PaComponent, type Scheme } from "./schemeService";
 import { onTermResultPublished } from "../notifications/events";
@@ -391,13 +392,7 @@ export const listPublications = async (actor: Actor, sessionId?: number) => {
     prisma.resultPublication.findMany({ where: { classSectionId: { in: classIds } }, select: { classSectionId: true, term: true, publishedAt: true } }),
     prisma.exam.findMany({ where: { classSectionId: { in: classIds }, type: { not: "CLASS_TEST" } }, select: { classSectionId: true, term: true, isLocked: true } }),
   ]);
-  // School order: Nursery, LKG, UKG, then Class 1, 2 … 10 (not "1, 10, 2").
-  const PRE = ["nursery", "lkg", "ukg"];
-  const order = (name: string) => {
-    const n = name.toLowerCase().replace(/^class\s*/, "");
-    return PRE.includes(n) ? PRE.indexOf(n) - 10 : parseInt(n, 10) || 100;
-  };
-  classes.sort((a, b) => order(a.className) - order(b.className) || a.section.localeCompare(b.section));
+  classes.sort(byClassOrder);
   const out: any[] = [];
   const schemes = await listSchemes(); // one query, matched by class name below
   for (const c of classes) {

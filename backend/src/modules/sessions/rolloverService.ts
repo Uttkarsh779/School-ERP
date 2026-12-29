@@ -49,7 +49,7 @@ export const classRank = (name: string): number | null => {
   return null;
 };
 
-const byClassOrder = (a: { className: string; section: string }, b: { className: string; section: string }) => {
+export const byClassOrder = (a: { className: string; section: string }, b: { className: string; section: string }) => {
   const ra = classRank(a.className) ?? 999;
   const rb = classRank(b.className) ?? 999;
   return ra - rb || a.className.localeCompare(b.className) || a.section.localeCompare(b.section);

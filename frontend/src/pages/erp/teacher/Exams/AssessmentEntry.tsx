@@ -113,7 +113,7 @@ const AssessmentEntry = ({ classSectionId, subject, terms, onBack }: { classSect
             Tests counted: {data.exams.tests.join(", ") || "none yet"} · Type a final mark only to change the suggested one.
           </p>
           {data.published && <div className={styles.notice}>The result is published, so these marks can&apos;t change now.</div>}
-          <section className={styles.panel} style={{ overflowX: "auto" }}>
+          <section className={`${styles.panel} ${styles.paTableWrap}`} style={{ overflowX: "auto" }}>
             <table className={styles.paTable}>
               <thead>
                 <tr>
@@ -179,6 +179,88 @@ const AssessmentEntry = ({ classSectionId, subject, terms, onBack }: { classSect
               </tbody>
             </table>
           </section>
+
+          <div className={styles.paCards}>
+            {data.students.map((s) => (
+              <div key={s.student.id} className={styles.paCard}>
+                <div className={styles.paCardHead}>
+                  <div className={styles.paCardStudent}>
+                    <span className={styles.roll}>Roll {s.student.rollNo || "—"}</span>
+                    <strong>{s.student.name}</strong>
+                  </div>
+                  <div className={styles.paCardTotal}>
+                    <small>Total</small>
+                    <b>{n(s.total)}</b>
+                    {s.grade && <span className={styles.paGrade}>{s.grade}</span>}
+                  </div>
+                </div>
+
+                <div className={styles.paCardSummary}>
+                  {s.components
+                    .filter((c) => !entered.some((e) => e.key === c.key))
+                    .map((c) => {
+                      const comp = data.scheme.paComponents.find((x) => x.key === c.key);
+                      return (
+                        <span key={c.key} className={styles.paSumChip}>
+                          {comp?.label ?? c.key}: <b>{n(c.score)}</b>/{c.max}
+                        </span>
+                      );
+                    })}
+                  <span className={styles.paSumChip}>
+                    Suggested: <b>{n(s.paSuggested)}</b>/{data.scheme.paMax}
+                  </span>
+                  <span className={styles.paSumChip}>
+                    Exam: <b>{n(s.exam)}</b>/{data.scheme.examMax}
+                  </span>
+                </div>
+
+                <div className={styles.paCardInputs}>
+                  {s.components
+                    .filter((c) => entered.some((e) => e.key === c.key))
+                    .map((c) => {
+                      const comp = data.scheme.paComponents.find((x) => x.key === c.key);
+                      return (
+                        <label key={c.key} className={styles.paInputRow}>
+                          <span className={styles.paFieldLabel}>
+                            {comp?.label ?? c.key} <small>/{c.max}</small>
+                          </span>
+                          <input
+                            className={`${styles.paCardInput} ${isBad(marks[`${s.student.id}:${c.key}`], c.max) ? styles.markBad : ""}`}
+                            inputMode="decimal"
+                            placeholder="0"
+                            value={marks[`${s.student.id}:${c.key}`] ?? ""}
+                            disabled={!data.canEdit}
+                            onChange={(e) => {
+                              setMarks((m) => ({ ...m, [`${s.student.id}:${c.key}`]: e.target.value.replace(/[^0-9.]/g, "") }));
+                              setDirty(true);
+                            }}
+                            aria-label={`${s.student.name} ${comp?.label ?? c.key}`}
+                          />
+                        </label>
+                      );
+                    })}
+
+                  <label className={styles.paInputRow}>
+                    <span className={styles.paFieldLabel}>
+                      Final PA <small>/{data.scheme.paMax}</small>
+                    </span>
+                    <input
+                      className={`${styles.paCardInput} ${isBad(adj[s.student.id], data.scheme.paMax) ? styles.markBad : ""}`}
+                      inputMode="decimal"
+                      placeholder={n(s.paSuggested)}
+                      value={adj[s.student.id] ?? ""}
+                      disabled={!data.canEdit}
+                      onChange={(e) => {
+                        setAdj((a) => ({ ...a, [s.student.id]: e.target.value.replace(/[^0-9.]/g, "") }));
+                        setDirty(true);
+                      }}
+                      aria-label={`${s.student.name} final periodic assessment`}
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
+          </div>
           {data.canEdit && (
             <div className={styles.saveBar}>
               <span>{badCount ? `${badCount} to fix` : dirty ? "Unsaved changes" : "All saved"}</span>

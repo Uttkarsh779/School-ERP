@@ -176,7 +176,8 @@ const body = (c: PrintableCertificate, school: PrintSchool) => {
 export const printCertificate = (c: PrintableCertificate, school: (PrintSchool & { principalName?: string | null }) | null | undefined) => {
   const sch = school ?? {};
   const isTc = c.type === "TRANSFER";
-  const watermark = c.cancelled ? "CANCELLED" : !c.serialNo ? "DRAFT" : "";
+  const watermark = c.cancelled ? "CANCELLED" : !c.serialNo ? "DRAFT" : isTc ? "RRS" : "";
+  const isRrsWm = watermark === "RRS";
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(`${TITLES[c.type]} — ${c.data.studentName ?? ""}`)}</title>
 <style>
   @page { size: A4 portrait; margin: 10mm; }
@@ -204,8 +205,8 @@ export const printCertificate = (c: PrintableCertificate, school: (PrintSchool &
   .line { border-top: 1px solid #1b2430; margin-bottom: 3px; }
   .muted { color: #6b7380; font-weight: 400; font-size: 8.5pt; }
   .seal { width: 26mm; height: 26mm; border: 1px dashed #9aa3af; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #9aa3af; font-size: 8pt; font-weight: 400; margin: 0 auto; }
-  .wm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  .wm span { font: 700 64pt "Segoe UI", Arial, sans-serif; color: rgba(180, 35, 24, .14); transform: rotate(-28deg); letter-spacing: .1em; }
+  .wm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 0; }
+  .wm span { font: 700 ${isRrsWm ? "96pt" : "64pt"} "Segoe UI", Arial, sans-serif; color: ${isRrsWm ? "rgba(35, 57, 91, .07)" : "rgba(180, 35, 24, .14)"}; transform: rotate(-28deg); letter-spacing: .12em; }
 </style></head><body>
   <div class="page">
     ${letterheadHtml(sch)}

@@ -1,4 +1,5 @@
 import { prisma } from "../../config/prisma";
+import { byClassOrder } from "../sessions/rolloverService";
 import { percentage } from "../attendance/reportService";
 
 // Operational picture for the admin dashboard (ADMIN + SUPER_ADMIN), all from real data:
@@ -18,14 +19,16 @@ export const getAdminOperationalOverview = async () => {
   const session = await prisma.academicSession.findFirst({ where: { isCurrent: true } });
 
   const classes = session
-    ? await prisma.classSection.findMany({
-        where: { sessionId: session.id },
-        include: {
-          classTeacher: { select: { user: { select: { name: true } } } },
-          _count: { select: { students: { where: { isActive: true } } } },
-        },
-        orderBy: [{ className: "asc" }, { section: "asc" }],
-      })
+    ? (
+        await prisma.classSection.findMany({
+          where: { sessionId: session.id },
+          include: {
+            classTeacher: { select: { user: { select: { name: true } } } },
+            _count: { select: { students: { where: { isActive: true } } } },
+          },
+          orderBy: [{ className: "asc" }, { section: "asc" }],
+        })
+      ).sort(byClassOrder)
     : [];
   const classIds = classes.map((c: any) => c.id);
   const label = (c: any) => `${c.className} - ${c.section}`;

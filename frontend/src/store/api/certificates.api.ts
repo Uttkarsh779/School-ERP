@@ -12,7 +12,7 @@ export interface StudentCertificate {
   id: number;
   serialNo: string;
   type: CertificateType;
-  studentId: number;
+  studentId: number | null;
   issueDate: string;
   // Every printed field, as issued.
   data: Record<string, string>;
@@ -49,6 +49,19 @@ export const certificatesApi = erpApi.injectEndpoints({
       transformResponse: (res: ApiEnvelope<StudentCertificate>) => res.data,
       invalidatesTags: ["Certificate", "Student"],
     }),
+    recordPastTc: builder.mutation<
+      StudentCertificate,
+      {
+        serialNo: string;
+        issueDate: string;
+        studentName: string;
+        [key: string]: string | undefined;
+      }
+    >({
+      query: (body) => ({ url: "certificates/past-tc", method: "POST", body }),
+      transformResponse: (res: ApiEnvelope<StudentCertificate>) => res.data,
+      invalidatesTags: ["Certificate"],
+    }),
     cancelCertificate: builder.mutation<StudentCertificate, { id: number; reason: string }>({
       query: ({ id, reason }) => ({ url: `certificates/${id}/cancel`, method: "PATCH", body: { reason } }),
       transformResponse: (res: ApiEnvelope<StudentCertificate>) => res.data,
@@ -62,5 +75,6 @@ export const {
   useGetStudentCertificatesQuery,
   useGetCertificatePrefillQuery,
   useIssueCertificateMutation,
+  useRecordPastTcMutation,
   useCancelCertificateMutation,
 } = certificatesApi;

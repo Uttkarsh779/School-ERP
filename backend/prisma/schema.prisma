@@ -1048,7 +1048,7 @@ model StudentCertificate {
   id                Int       @id @default(autoincrement())
   serialNo          String    @unique
   type              String
-  studentId         Int
+  studentId         Int?
   issueDate         DateTime  @db.Date
   data              Json
   issuedByUserId    Int
@@ -1057,7 +1057,7 @@ model StudentCertificate {
   cancelReason      String?
   createdAt         DateTime  @default(now())
   issuedByUser      User      @relation("CertificateIssuedBy", fields: [issuedByUserId], references: [id])
-  student           Student   @relation(fields: [studentId], references: [id])
+  student           Student?  @relation(fields: [studentId], references: [id])
 
   @@index([studentId])
   @@index([type])

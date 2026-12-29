@@ -44,7 +44,7 @@ const PlanExamModal = ({ group, onClose }: { group?: PlanGroup; onClose: () => v
         toast.success("Exam updated");
       } else {
         if (!picked.size) return void toast.error("Pick at least one class");
-        const r = await create({ name, type, term: Number(term), admitCard: type === "TERM_EXAM" && admitCard, marksDeadline: deadline || null, classSectionIds: [...picked] }).unwrap();
+        const r = await create({ name, type, term: Number(term), admitCard, marksDeadline: deadline || null, classSectionIds: [...picked] }).unwrap();
         toast.success(`${name} set up for ${r.created} class${r.created === 1 ? "" : "es"}. Check the max marks for each subject.`);
       }
       onClose();
@@ -81,12 +81,10 @@ const PlanExamModal = ({ group, onClose }: { group?: PlanGroup; onClose: () => v
             ? "The term's written exam; each class can have one per term. In a one-result class (Class 10), the last term exam is the exam and earlier ones count as periodic tests."
             : "Counts towards the term's periodic assessment. Each subject teacher can set their own max marks."}
         </p>
-        {kind === "TERM_EXAM" && (
-          <label className={styles.checkRow}>
-            <input type="checkbox" checked={admitCard} onChange={(e) => setAdmitCard(e.target.checked)} />
-            Issue admit cards for this exam
-          </label>
-        )}
+        <label className={styles.checkRow}>
+          <input type="checkbox" checked={admitCard} onChange={(e) => setAdmitCard(e.target.checked)} />
+          Issue admit cards for this exam
+        </label>
 
         <div>
           {editing && (

@@ -225,7 +225,7 @@ const idParam = (req: CustomRequest) => {
 };
 router.post(
   "/payments/:id/cancel",
-  authorizeRoles(["SUPER_ADMIN"]),
+  authorizeRoles(["SUPER_ADMIN", "ADMIN"]),
   asyncHandler(async (req: CustomRequest, res: Response) => {
     res.json({ success: true, message: "Receipt cancelled", data: await cancelPayment(req.user!, idParam(req), req.body?.reason) });
   })

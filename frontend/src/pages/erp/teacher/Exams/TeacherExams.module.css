@@ -892,9 +892,152 @@
   color: var(--erp-text-muted);
 }
 
-/* Phones: the file icon takes room the tags need. */
-@media (max-width: 600px) {
-  .examIcon {
+/* Mobile card view for term results / periodic assessment (no sideways scroll). */
+.paCards {
+  display: none;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.paCard {
+  background: var(--erp-surface);
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-lg);
+  padding: 0.85rem;
+  box-shadow: var(--erp-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.paCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--erp-border);
+}
+
+.paCardStudent {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.paCardStudent strong {
+  font-size: 0.95rem;
+  color: var(--erp-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paCardTotal {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-primary-50);
+  color: var(--erp-primary-700);
+}
+
+.paCardTotal small {
+  font-size: 0.72rem;
+  color: var(--erp-text-muted);
+}
+
+.paGrade {
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.paCardSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.paSumChip {
+  font-size: 0.78rem;
+  color: var(--erp-text-muted);
+  background: var(--erp-bg);
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  padding: 0.2rem 0.5rem;
+}
+
+.paSumChip b {
+  color: var(--erp-text);
+}
+
+.paCardInputs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.paInputRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.paFieldLabel {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--erp-text);
+}
+
+.paFieldLabel small {
+  font-weight: 500;
+  color: var(--erp-text-muted);
+}
+
+.paCardInput {
+  width: 5.5rem;
+  flex-shrink: 0;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  color: var(--erp-text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .paTableWrap {
     display: none;
+  }
+  .paCards {
+    display: flex;
+  }
+}
+
+.classSelectMobile {
+  display: none;
+}
+
+/* Phones: the file icon takes room the tags need, and a class dropdown scales better than 7+ chips. */
+@media (max-width: 600px) {
+  .examIcon,
+  .roleIcon,
+  .classChipsDesktop {
+    display: none;
+  }
+  .classSelectMobile {
+    display: block;
+  }
+  .roleChip {
+    padding: 0.14rem 0.5rem;
+    font-size: 0.72rem;
   }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { Badge, Button, ConfirmDialog, EmptyState, Icon, PageHeader, Spinner } from "../../../../components/ui";
+import { Badge, Button, ConfirmDialog, EmptyState, Icon, PageHeader, Select, Spinner } from "../../../../components/ui";
 import { useGetMyClassSectionsQuery } from "../../../../store/api/classSections.api";
 import { useGetSubjectsQuery } from "../../../../store/api/subjects.api";
 import { useGetClassRosterQuery } from "../../../../store/api/teaching.api";
@@ -212,21 +212,34 @@ const TeacherExamsPage = () => {
       />
 
       {classes.length > 1 && (
-        <div className={styles.chips} role="tablist" aria-label="My classes">
-          {classes.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              role="tab"
-              aria-selected={c.id === csId}
-              className={`${styles.chip} ${c.id === csId ? styles.chipActive : ""}`}
-              onClick={() => go({ classSectionId: c.id, exam: null, subject: null, view: null })}
-            >
-              <strong>{classLabel(c)}</strong>
-              <small>{c.isClassTeacher ? "Class teacher" : "Subject teacher"}</small>
-            </button>
-          ))}
-        </div>
+        <>
+          <div className={styles.classSelectMobile}>
+            <Select
+              label="Class"
+              value={String(csId ?? "")}
+              onChange={(e) => go({ classSectionId: Number(e.target.value), exam: null, subject: null, view: null })}
+              options={classes.map((c) => ({
+                label: `${classLabel(c)} (${c.isClassTeacher ? "Class teacher" : "Subject teacher"})`,
+                value: String(c.id),
+              }))}
+            />
+          </div>
+          <div className={`${styles.chips} ${styles.classChipsDesktop}`} role="tablist" aria-label="My classes">
+            {classes.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={c.id === csId}
+                className={`${styles.chip} ${c.id === csId ? styles.chipActive : ""}`}
+                onClick={() => go({ classSectionId: c.id, exam: null, subject: null, view: null })}
+              >
+                <strong>{classLabel(c)}</strong>
+                <small>{c.isClassTeacher ? "Class teacher" : "Subject teacher"}</small>
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
       <div className={styles.roleNote}>

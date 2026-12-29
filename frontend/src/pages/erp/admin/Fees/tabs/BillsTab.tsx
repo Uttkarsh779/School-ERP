@@ -8,7 +8,6 @@ import {
   useBulkInvoiceActionMutation,
   useCancelInvoiceMutation,
   useRecalculateInvoiceMutation,
-  useExtendDueDateMutation,
   useGenerateCollectionPeriodBillsMutation,
   useGetCollectionPeriodOverviewQuery,
   useGetInvoicesQuery,
@@ -48,9 +47,6 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [preview, setPreview] = useState<CollectionPeriodPreview | null>(null);
-  const [extending, setExtending] = useState<IInvoice | null>(null);
-  const [newDueDate, setNewDueDate] = useState("");
-  const [extendReason, setExtendReason] = useState("");
   const [cancelling, setCancelling] = useState<IInvoice | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [bulkAction, setBulkAction] = useState<"cancel" | "recalculate" | null>(null);
@@ -84,7 +80,6 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
   const { data: invoices, isLoading: invoicesLoading } = useGetInvoicesQuery(session ? { sessionId: session.id } : undefined, { skip: !session });
   const [previewBills, { isLoading: previewing }] = usePreviewCollectionPeriodMutation();
   const [generateBills, { isLoading: generating }] = useGenerateCollectionPeriodBillsMutation();
-  const [extendDueDate, { isLoading: savingExtension }] = useExtendDueDateMutation();
   const [cancelInvoice, { isLoading: cancellingBill }] = useCancelInvoiceMutation();
   const [recalculateInvoice] = useRecalculateInvoiceMutation();
   const [recalculatingId, setRecalculatingId] = useState<number | null>(null);
@@ -145,17 +140,6 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
       setPreview(null);
     } catch (err) {
       toast.error(getErrorMessage(err, "Couldn't generate bills"));
-    }
-  };
-
-  const saveExtension = async () => {
-    if (!extending || !newDueDate) return;
-    try {
-      await extendDueDate({ invoiceId: extending.id, newDueDate, reason: extendReason.trim() || undefined }).unwrap();
-      toast.success("Due date extended");
-      setExtending(null);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Couldn't extend the due date"));
     }
   };
 
@@ -259,19 +243,6 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
         const unpaid = Number(r.paidAmount || 0) === 0;
         return (
           <div className={styles.rowActions}>
-            {r.status !== "PAID" && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setExtending(r);
-                  setNewDueDate("");
-                  setExtendReason("");
-                }}
-              >
-                Extend due date
-              </Button>
-            )}
             {unpaid && (
               <Button size="sm" variant="ghost" isLoading={recalculatingId === r.id} onClick={() => recalculate(r)} title="Re-work this bill from the current fee structure, transport and concessions">
                 Recalculate
@@ -503,22 +474,6 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
               </div>
             </>
           )}
-        </Modal>
-      )}
-
-      {extending && (
-        <Modal title={`Extend due date · ${extending.invoiceNumber}`} onClose={() => setExtending(null)}>
-          <div className={styles.formStack}>
-            <p className={styles.muted}>
-              Current due date: <strong>{fmtDate(extending.dueDate)}</strong>. Late fees are calculated from the new date.
-            </p>
-            <Input label="New due date" type="date" required value={newDueDate} min={extending.dueDate.slice(0, 10)} onChange={(e) => setNewDueDate(e.target.value)} />
-            <Input label="Reason" value={extendReason} onChange={(e) => setExtendReason(e.target.value)} placeholder="e.g. Approved by principal" />
-          </div>
-          <div className={styles.formActions}>
-            <Button variant="outline" onClick={() => setExtending(null)}>Cancel</Button>
-            <Button onClick={saveExtension} isLoading={savingExtension} disabled={!newDueDate}>Save</Button>
-          </div>
         </Modal>
       )}
     </div>

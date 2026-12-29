@@ -41,6 +41,15 @@ export const updateTimetableSettings = async (rawPeriods: unknown) => {
   }
   await ensureCalendarSetting();
   const s = await prisma.calendarSetting.update({ where: { id: 1 }, data: { periodsPerDay: n } });
+  // Remove empty cleared slots beyond the new period count so they don't linger.
+  await prisma.timetableSlot.deleteMany({
+    where: {
+      periodNumber: { gt: n },
+      classSection: { session: { isCurrent: true } },
+      staffId: null,
+      subjectId: null,
+    },
+  });
   return { periodsPerDay: s.periodsPerDay };
 };
 

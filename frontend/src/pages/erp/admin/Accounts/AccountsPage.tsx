@@ -16,7 +16,7 @@ import { useGetPublicWebsiteDataQuery } from "../../../../store/api/cms.api";
 import { useAppSelector } from "../../../../store/store";
 import { fmtDate, getErrorMessage, inr } from "../Fees/feeUtils";
 import EntryFormModal, { MODE_OPTIONS } from "./EntryFormModal";
-import { printAccountSummary } from "./accountsPrint";
+import { printAccountEntries, printAccountSummary } from "./accountsPrint";
 import styles from "./Accounts.module.css";
 import { useNavigate } from "react-router-dom";
 
@@ -80,6 +80,7 @@ const EntriesTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
   const set = (k: keyof typeof filters, v: string | boolean) => setFilters((f) => ({ ...f, [k]: v }));
   const { data, isFetching } = useGetAccountEntriesQuery(filters);
   const { data: categories = [] } = useGetAccountCategoriesQuery();
+  const { data: site } = useGetPublicWebsiteDataQuery();
   const [adding, setAdding] = useState<AccountType | null>(null);
   const [editing, setEditing] = useState<AccountEntry | null>(null);
   const [voiding, setVoiding] = useState<AccountEntry | null>(null);
@@ -191,7 +192,37 @@ const EntriesTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
         </div>
       </div>
 
-      <Card>
+      <Card
+        title="Entries"
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            icon={<Icon name="printer" size={15} />}
+            disabled={!data || data.entries.length === 0}
+            onClick={() => {
+              if (!data) return;
+              const catName = filters.categoryId ? categories.find((c) => String(c.id) === filters.categoryId)?.name : undefined;
+              const filterLabel = [
+                filters.type === "EXPENSE" ? "Expenses only" : filters.type === "INCOME" ? "Income only" : "",
+                catName ?? "",
+                filters.q.trim() ? `Search "${filters.q.trim()}"` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              printAccountEntries(data.entries, data.totals, {
+                from: filters.from,
+                to: filters.to,
+                filterLabel: filterLabel || undefined,
+                modeLabel,
+                school: site?.settings,
+              });
+            }}
+          >
+            Print
+          </Button>
+        }
+      >
         <div className={styles.filters}>
           <Input label="From" type="date" value={filters.from} onChange={(e) => set("from", e.target.value)} />
           <Input label="To" type="date" value={filters.to} onChange={(e) => set("to", e.target.value)} />

@@ -32,11 +32,12 @@ const squareJpeg = (file: File) =>
   });
 
 const stem = (name: string) => name.replace(/\.[^.]+$/, "").trim().toLowerCase();
+const norm = (s: string) => s.replace(/[-\s]+/g, "").toLowerCase();
 
 type Row = { file: File; studentId: number | null; studentName?: string; hasPhoto?: boolean; status: "waiting" | "done" | "failed"; error?: string };
 
 // Many photos at once, e.g. after a class photo session: each file is named with the
-// student's admission number (ADM2021001.jpg) and matched automatically.
+// student's admission number (ADM-0001.jpg or ADM0001.jpg) and matched automatically.
 const BulkPhotoUploadModal = ({ onClose }: { onClose: () => void }) => {
   const { data: students = [], isLoading } = useGetStudentsQuery(undefined);
   const [rows, setRows] = useState<Row[]>([]);
@@ -44,13 +45,22 @@ const BulkPhotoUploadModal = ({ onClose }: { onClose: () => void }) => {
   const [upload] = useUploadFileMutation();
   const [setPhoto] = useSetStudentPhotoMutation();
 
-  const byAdmission = useMemo(() => new Map(students.map((s) => [s.admissionNo.trim().toLowerCase(), s])), [students]);
+  const { byAdmission, byNormalized } = useMemo(() => {
+    const exact = new Map<string, (typeof students)[number]>();
+    const loose = new Map<string, (typeof students)[number]>();
+    for (const s of students) {
+      exact.set(s.admissionNo.trim().toLowerCase(), s);
+      loose.set(norm(s.admissionNo), s);
+    }
+    return { byAdmission: exact, byNormalized: loose };
+  }, [students]);
 
   const pick = (files: FileList | null) => {
     if (!files) return;
     setRows(
       [...files].map((file) => {
-        const s = byAdmission.get(stem(file.name));
+        const key = stem(file.name);
+        const s = byAdmission.get(key) ?? byNormalized.get(norm(key));
         return { file, studentId: s?.id ?? null, studentName: s?.name, hasPhoto: Boolean(s?.photoUrl), status: "waiting" };
       })
     );
@@ -82,7 +92,7 @@ const BulkPhotoUploadModal = ({ onClose }: { onClose: () => void }) => {
   return (
     <Modal title="Upload student photos" size="lg" onClose={running ? () => undefined : onClose}>
       <div className={styles.help}>
-        <strong>Name each photo with the student's admission number</strong>, e.g. <code>ADM2021001.jpg</code>. Select all the photos at once; they're matched
+        <strong>Name each photo with the student's admission number</strong>, e.g. <code>ADM-0001.jpg</code>. Select all the photos at once; they're matched
         automatically, cropped to a square (centred, keeping the top for portraits) and saved small. Existing photos are replaced.
       </div>
 

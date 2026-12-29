@@ -42,7 +42,7 @@ const TeacherTimetablePage = () => {
       ) : !slots || slots.length === 0 ? (
         <EmptyState title="No periods assigned yet" description="Your schedule will appear here once the admin sets it up." />
       ) : (
-        <TimetableGrid slots={slots} periodCount={Math.max(periodsPerDay, ...slots.map((s) => s.periodNumber))} showClassName />
+        <TimetableGrid slots={slots} periodCount={Math.max(periodsPerDay, ...slots.filter((s) => s.subjectId || s.staffId).map((s) => s.periodNumber))} showClassName />
       )}
     </div>
   );

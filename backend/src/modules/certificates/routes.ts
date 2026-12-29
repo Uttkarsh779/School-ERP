@@ -3,7 +3,7 @@ import { authenticateToken, type CustomRequest } from "../../middleware/auth";
 import { allow } from "../../config/permissions";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { httpError } from "../../utils/httpError";
-import { cancelCertificate, issueCertificate, listCertificateRegister, listStudentCertificates, prefillCertificate } from "./service";
+import { cancelCertificate, issueCertificate, listCertificateRegister, listStudentCertificates, prefillCertificate, recordPastTc } from "./service";
 
 const router = Router();
 router.use(authenticateToken);
@@ -31,6 +31,12 @@ router.get(
   "/students/:studentId/prefill",
   asyncHandler(async (req: CustomRequest, res: Response) => {
     res.json({ success: true, data: await prefillCertificate(idParam(req, "studentId"), req.query.type) });
+  })
+);
+router.post(
+  "/past-tc",
+  asyncHandler(async (req: CustomRequest, res: Response) => {
+    res.status(201).json({ success: true, message: "Past TC recorded", data: await recordPastTc(req.user!, req.body ?? {}) });
   })
 );
 router.post(

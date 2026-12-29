@@ -22,7 +22,7 @@ type Correction = { kind: "payment"; id: number; label: string; amount: number }
 // pending), discounts, concessions, refunds and pre-ledger payments. Corrections live here:
 // cancel an office receipt entered by mistake (Super Admin) and reverse a wrong waiver.
 const FeeHistoryTab = ({ history }: { history: StudentHistory }) => {
-  const isSuperAdmin = useAppSelector((s) => s.auth.user?.role) === "SUPER_ADMIN";
+  const canCancelReceipt = ["SUPER_ADMIN", "ADMIN"].includes(useAppSelector((s) => s.auth.user?.role) ?? "");
   const [correcting, setCorrecting] = useState<Correction | null>(null);
   const [reason, setReason] = useState("");
   const [cancelPayment, { isLoading: cancellingPayment }] = useCancelPaymentMutation();
@@ -95,7 +95,7 @@ const FeeHistoryTab = ({ history }: { history: StudentHistory }) => {
       key: "actions",
       label: "",
       render: (p) =>
-        isSuperAdmin && p.status === "SUCCESS" && p.mode !== "GATEWAY" ? (
+        canCancelReceipt && p.status === "SUCCESS" && p.mode !== "GATEWAY" ? (
           <Button
             size="sm"
             variant="ghost"

@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Spinner, StatCard, Table } from "../../../../../components/ui";
+import { toast } from "react-toastify";
+import { Badge, Button, Card, EmptyState, FormGrid, FormSection, Input, Modal, PageHeader, Select, Spinner, StatCard, Table } from "../../../../../components/ui";
 import type { TableColumn } from "../../../../../components/ui";
 import { CERTIFICATES, printCertificate } from "../../../../../components/shared/Print/certificates";
 import { esc, letterheadHtml, LETTERHEAD_CSS, printHtml } from "../../../../../components/shared/Print/printDocument";
 import { usePrintSchool } from "../../../../../components/shared/Print/usePrintSchool";
-import { useGetCertificateRegisterQuery, type CertificateType, type StudentCertificate } from "../../../../../store/api/certificates.api";
+import { useGetCertificateRegisterQuery, useRecordPastTcMutation, type CertificateType, type StudentCertificate } from "../../../../../store/api/certificates.api";
 import styles from "./Certificates.module.css";
 
 // Certificate register: every TC and certificate the school has issued, with serial
@@ -23,11 +24,50 @@ const classOf = (c: StudentCertificate) => c.data.className || c.data.classLastS
 
 const CertificateRegisterPage = () => {
   const { data, isLoading, isError, refetch } = useGetCertificateRegisterQuery();
+  const [recordPastTc, { isLoading: savingPastTc }] = useRecordPastTcMutation();
   const schoolFor = usePrintSchool();
   const [type, setType] = useState<"" | CertificateType>("");
   const [year, setYear] = useState("");
   const [status, setStatus] = useState<"" | "issued" | "cancelled">("");
   const [search, setSearch] = useState("");
+  const [showPastTc, setShowPastTc] = useState(false);
+  const blankPastForm = () => ({
+    serialNo: "",
+    issueDate: new Date().toISOString().slice(0, 10),
+    studentName: "",
+    fatherName: "",
+    motherName: "",
+    admissionNo: "",
+    admissionDate: "",
+    dob: "",
+    gender: "",
+    category: "",
+    nationality: "Indian",
+    apaarId: "",
+    classLastStudied: "",
+    lastExamResult: "",
+    subjects: "",
+    promotion: "",
+    feeDues: "",
+    conduct: "Good",
+    applicationDate: "",
+    reason: "",
+    remarks: "",
+    address: "",
+  });
+  const [pastForm, setPastForm] = useState(blankPastForm);
+
+  const submitPastTc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await recordPastTc(pastForm).unwrap();
+      toast.success(`Recorded TC ${pastForm.serialNo.trim()}`);
+      setShowPastTc(false);
+      setPastForm(blankPastForm());
+    } catch (err: any) {
+      toast.error(err?.data?.message ?? "Couldn't record past TC");
+    }
+  };
 
   const years = useMemo(() => [...new Set((data ?? []).map((c) => yearOf(c.issueDate)))].sort().reverse(), [data]);
   const rows = useMemo(() => {
@@ -37,7 +77,7 @@ const CertificateRegisterPage = () => {
         (!type || c.type === type) &&
         (!year || yearOf(c.issueDate) === year) &&
         (!status || (status === "cancelled" ? !!c.cancelledAt : !c.cancelledAt)) &&
-        (!q || [c.serialNo, c.student?.name, c.student?.admissionNo, c.data.studentName].some((v) => v?.toLowerCase().includes(q)))
+        (!q || [c.serialNo, c.student?.name, c.student?.admissionNo, c.data.studentName, c.data.admissionNo].some((v) => v?.toLowerCase().includes(q)))
     );
   }, [data, type, year, status, search]);
 
@@ -60,7 +100,7 @@ const CertificateRegisterPage = () => {
       .map(
         (c, i) => `<tr class="${c.cancelledAt ? "x" : ""}">
           <td class="r">${i + 1}</td><td><b>${esc(c.serialNo)}</b></td><td>${esc(CERTIFICATES[c.type].label)}</td><td>${esc(fmt(c.issueDate))}</td>
-          <td>${esc(c.student?.name ?? c.data.studentName ?? "")}</td><td>${esc(c.student?.admissionNo ?? "")}</td><td>${esc(classOf(c))}</td>
+          <td>${esc(c.student?.name ?? c.data.studentName ?? "")}</td><td>${esc(c.student?.admissionNo ?? c.data.admissionNo ?? "")}</td><td>${esc(classOf(c))}</td>
           <td>${esc(c.issuedByUser?.name ?? "")}</td>
           <td>${c.cancelledAt ? `Cancelled ${esc(fmt(c.cancelledAt))}${c.cancelReason ? `: ${esc(c.cancelReason)}` : ""}` : "Issued"}</td>
         </tr>`
@@ -107,7 +147,12 @@ const CertificateRegisterPage = () => {
             </div>
           </div>
         ) : (
-          c.data.studentName ?? "—"
+          <div>
+            <span>{c.data.studentName ?? "—"}</span>
+            {(c.data.admissionNo || classOf(c)) && (
+              <div className={styles.muted}>{[c.data.admissionNo, classOf(c)].filter(Boolean).join(" · ")}</div>
+            )}
+          </div>
         ),
     },
     { key: "issuedBy", label: "Issued by", render: (c) => c.issuedByUser?.name ?? "—" },
@@ -141,9 +186,14 @@ const CertificateRegisterPage = () => {
         title="Certificate Register"
         subtitle="Every TC and certificate issued, with serial numbers. To issue a new one, open the student's profile → Certificates."
         actions={
-          <Button variant="outline" onClick={printRegister} disabled={!rows.length}>
-            Print register
-          </Button>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <Button variant="primary" onClick={() => setShowPastTc(true)}>
+              + Record Past TC
+            </Button>
+            <Button variant="outline" onClick={printRegister} disabled={!rows.length}>
+              Print register
+            </Button>
+          </div>
         }
       />
 
@@ -187,6 +237,64 @@ const CertificateRegisterPage = () => {
           <Table columns={columns} data={rows} keyField="id" />
         )}
       </Card>
+
+      {showPastTc && (
+        <Modal title="Record Past Transfer Certificate (TC)" size="lg" onClose={() => setShowPastTc(false)}>
+          <form onSubmit={submitPastTc} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <p className={styles.muted} style={{ margin: 0 }}>
+              For students who left before this software was started. Enter their old TC details to keep them searchable and printable in the register.
+            </p>
+            <FormSection title="TC & Student Details">
+              <FormGrid>
+                <Input label="TC Serial No." required placeholder="e.g. TC/2024-25/042" value={pastForm.serialNo} onChange={(e) => setPastForm((f) => ({ ...f, serialNo: e.target.value }))} />
+                <Input label="Issue Date" type="date" required value={pastForm.issueDate} onChange={(e) => setPastForm((f) => ({ ...f, issueDate: e.target.value }))} />
+                <Input label="Student Name" required placeholder="Full name" value={pastForm.studentName} onChange={(e) => setPastForm((f) => ({ ...f, studentName: e.target.value }))} />
+                <Input label="Admission No." placeholder="Optional" value={pastForm.admissionNo} onChange={(e) => setPastForm((f) => ({ ...f, admissionNo: e.target.value }))} />
+                <Input label="Father's Name" placeholder="Optional" value={pastForm.fatherName} onChange={(e) => setPastForm((f) => ({ ...f, fatherName: e.target.value }))} />
+                <Input label="Mother's Name" placeholder="Optional" value={pastForm.motherName} onChange={(e) => setPastForm((f) => ({ ...f, motherName: e.target.value }))} />
+                <Input label="Date of Birth" type="date" value={pastForm.dob} onChange={(e) => setPastForm((f) => ({ ...f, dob: e.target.value }))} />
+                <Input label="Admission Date" type="date" value={pastForm.admissionDate} onChange={(e) => setPastForm((f) => ({ ...f, admissionDate: e.target.value }))} />
+                <Select
+                  label="Gender"
+                  value={pastForm.gender}
+                  onChange={(e) => setPastForm((f) => ({ ...f, gender: e.target.value }))}
+                  options={[
+                    { label: "—", value: "" },
+                    { label: "Male", value: "MALE" },
+                    { label: "Female", value: "FEMALE" },
+                    { label: "Other", value: "OTHER" },
+                  ]}
+                />
+                <Input label="Category" placeholder="e.g. General / OBC / SC / ST" value={pastForm.category} onChange={(e) => setPastForm((f) => ({ ...f, category: e.target.value }))} />
+                <Input label="Nationality" value={pastForm.nationality} onChange={(e) => setPastForm((f) => ({ ...f, nationality: e.target.value }))} />
+                <Input label="APAAR ID" placeholder="Optional" value={pastForm.apaarId} onChange={(e) => setPastForm((f) => ({ ...f, apaarId: e.target.value }))} />
+                <Input label="Address" placeholder="Optional" style={{ gridColumn: "1 / -1" }} value={pastForm.address} onChange={(e) => setPastForm((f) => ({ ...f, address: e.target.value }))} />
+              </FormGrid>
+            </FormSection>
+            <FormSection title="Academic & Leaving Details">
+              <FormGrid>
+                <Input label="Last Class Studied" placeholder="e.g. Class VIII" value={pastForm.classLastStudied} onChange={(e) => setPastForm((f) => ({ ...f, classLastStudied: e.target.value }))} />
+                <Input label="Last Exam / Result" placeholder="e.g. Annual Exam — Passed" value={pastForm.lastExamResult} onChange={(e) => setPastForm((f) => ({ ...f, lastExamResult: e.target.value }))} />
+                <Input label="Subjects Studied" placeholder="e.g. English, Hindi, Maths, Science" style={{ gridColumn: "1 / -1" }} value={pastForm.subjects} onChange={(e) => setPastForm((f) => ({ ...f, subjects: e.target.value }))} />
+                <Input label="Qualified for Promotion" placeholder="Yes / No" value={pastForm.promotion} onChange={(e) => setPastForm((f) => ({ ...f, promotion: e.target.value }))} />
+                <Input label="Fee Dues" placeholder="e.g. No dues" value={pastForm.feeDues} onChange={(e) => setPastForm((f) => ({ ...f, feeDues: e.target.value }))} />
+                <Input label="General Conduct" value={pastForm.conduct} onChange={(e) => setPastForm((f) => ({ ...f, conduct: e.target.value }))} />
+                <Input label="Application Date" type="date" value={pastForm.applicationDate} onChange={(e) => setPastForm((f) => ({ ...f, applicationDate: e.target.value }))} />
+                <Input label="Reason for Leaving" placeholder="e.g. Parent's request" value={pastForm.reason} onChange={(e) => setPastForm((f) => ({ ...f, reason: e.target.value }))} />
+                <Input label="Remarks" placeholder="Optional" value={pastForm.remarks} onChange={(e) => setPastForm((f) => ({ ...f, remarks: e.target.value }))} />
+              </FormGrid>
+            </FormSection>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+              <Button type="button" variant="ghost" onClick={() => setShowPastTc(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" isLoading={savingPastTc}>
+                Save Past TC
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 };

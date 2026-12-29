@@ -330,7 +330,7 @@ const AdminTimetablePage = () => {
             ) : (
               <TimetableGrid
                 slots={slots ?? []}
-                periodCount={Math.max(periodsPerDay, ...(slots ?? []).map((s) => s.periodNumber))}
+                periodCount={Math.max(periodsPerDay, ...(slots ?? []).filter((s) => s.subjectId || s.staffId).map((s) => s.periodNumber))}
                 editable
                 onCellClick={openCellEditor}
               />

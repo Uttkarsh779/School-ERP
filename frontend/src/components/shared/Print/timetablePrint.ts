@@ -31,7 +31,7 @@ const cell = (slot: ITimetableSlot | undefined, kind: PrintTimetable["kind"]) =>
 };
 
 const page = (t: PrintTimetable, school: PrintSchool, session?: string | null, configuredPeriods = 8) => {
-  const periodCount = Math.max(configuredPeriods, ...t.slots.map((s) => s.periodNumber));
+  const periodCount = Math.max(configuredPeriods, ...t.slots.filter((s) => s.subject || s.staff).map((s) => s.periodNumber));
   const find = (day: number, period: number) => t.slots.find((s) => s.dayOfWeek === day && s.periodNumber === period);
   const rows = Array.from({ length: periodCount }, (_, i) => i + 1)
     .map((p) => `<tr><th class="p">Period ${p}</th>${DAYS.map((d) => cell(find(d.value, p), t.kind)).join("")}</tr>`)

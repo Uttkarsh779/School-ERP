@@ -1,4 +1,5 @@
 import { prisma } from "../../config/prisma";
+import { byClassOrder } from "../sessions/rolloverService";
 import { httpError } from "../../utils/httpError";
 
 // Detailed monthly attendance reporting (admin): a class-wise overview for a month, and a
@@ -45,14 +46,16 @@ export const getMonthlyClassOverview = async (query: Record<string, unknown>) =>
     sessionId = current?.id;
   }
 
-  const classSections = await prisma.classSection.findMany({
-    where: sessionId ? { sessionId } : undefined,
-    include: {
-      session: { select: { id: true, name: true } },
-      _count: { select: { students: { where: { isActive: true } } } },
-    },
-    orderBy: [{ className: "asc" }, { section: "asc" }],
-  });
+  const classSections = (
+    await prisma.classSection.findMany({
+      where: sessionId ? { sessionId } : undefined,
+      include: {
+        session: { select: { id: true, name: true } },
+        _count: { select: { students: { where: { isActive: true } } } },
+      },
+      orderBy: [{ className: "asc" }, { section: "asc" }],
+    })
+  ).sort(byClassOrder);
   const ids = classSections.map((c: any) => c.id);
 
   const dateWhere = { date: { gte: from, lte: to } };
