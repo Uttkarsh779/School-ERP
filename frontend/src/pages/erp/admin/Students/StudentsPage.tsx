@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -43,6 +43,24 @@ const StudentsPage = () => {
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPrintListOpen, setIsPrintListOpen] = useState(false);
   const [isRequestsOpen, setIsRequestsOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<"print" | "more" | null>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (actionsRef.current && !actionsRef.current.contains(e.target as Node)) setOpenMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenu(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openMenu]);
   const { data: pendingRequests = [] } = useGetProfileRequestsQuery(undefined, { skip: !can("students.permissions") });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -284,49 +302,152 @@ const StudentsPage = () => {
         title="Student Directory & Roster"
         subtitle="View, search, and manage all student profiles across RRS Intl School"
         actions={
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem" }}>
-            {can("students.permissions") && (
-              <Button type="button" variant={pendingRequests.length ? "primary" : "outline"} icon={<Icon name="bell" />} onClick={() => setIsRequestsOpen(true)}>
-                Change requests{pendingRequests.length ? ` (${pendingRequests.length})` : ""}
-              </Button>
-            )}
-            {can("exports.students") && (
-              <>
-                <Button type="button" variant="outline" icon={<Icon name="printer" />} onClick={() => setIsPrintListOpen(true)} disabled={!filteredStudents.length}>
-                  Print list
-                </Button>
-                <Button type="button" variant="outline" icon={<Icon name="download" />} onClick={() => setIsExportOpen(true)}>
-                  Export
-                </Button>
-              </>
-            )}
+          <div ref={actionsRef} className={styles.actionsBar}>
             {can("certificates") && (
-              <Button type="button" variant="outline" icon={<Icon name="fileText" />} onClick={() => navigate("/admin/certificates")}>
-                Certificate register
-              </Button>
-            )}
-            {can("owner") && (
               <Button
                 type="button"
                 variant="outline"
-                icon={<Icon name="edit" />}
-                onClick={() => navigate(`/admin/students/bulk-edit${classSectionId ? `?classSectionId=${classSectionId}` : ""}`)}
+                icon={<Icon name="fileText" />}
+                onClick={() => {
+                  setOpenMenu(null);
+                  navigate("/admin/certificates");
+                }}
               >
-                Bulk edit class
+                Certificate register
               </Button>
             )}
+
+            {(can("exports.students") || can("students.edit")) && (
+              <div className={styles.menuWrap}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  icon={<Icon name="printer" />}
+                  onClick={() => setOpenMenu((m) => (m === "print" ? null : "print"))}
+                  aria-expanded={openMenu === "print"}
+                >
+                  Print & Export <Icon name="chevronDown" size={14} />
+                </Button>
+                {openMenu === "print" && (
+                  <div className={styles.menuPanel} role="menu">
+                    {can("exports.students") && (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className={styles.menuItem}
+                          disabled={!filteredStudents.length}
+                          onClick={() => {
+                            setOpenMenu(null);
+                            setIsPrintListOpen(true);
+                          }}
+                        >
+                          <Icon name="printer" size={16} />
+                          <span>Print list</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className={styles.menuItem}
+                          onClick={() => {
+                            setOpenMenu(null);
+                            setIsExportOpen(true);
+                          }}
+                        >
+                          <Icon name="download" size={16} />
+                          <span>Export</span>
+                        </button>
+                      </>
+                    )}
+                    {can("students.edit") && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.menuItem}
+                        onClick={() => {
+                          setOpenMenu(null);
+                          printIdCards();
+                        }}
+                      >
+                        <Icon name="printer" size={16} />
+                        <span>Print ID cards</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(can("students.edit") || can("owner") || can("students.permissions")) && (
+              <div className={styles.menuWrap}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setOpenMenu((m) => (m === "more" ? null : "more"))}
+                  aria-expanded={openMenu === "more"}
+                >
+                  More{can("students.permissions") && pendingRequests.length ? ` (${pendingRequests.length})` : ""} <Icon name="chevronDown" size={14} />
+                </Button>
+                {openMenu === "more" && (
+                  <div className={styles.menuPanel} role="menu">
+                    {can("students.permissions") && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.menuItem}
+                        onClick={() => {
+                          setOpenMenu(null);
+                          setIsRequestsOpen(true);
+                        }}
+                      >
+                        <Icon name="bell" size={16} />
+                        <span>Change requests{pendingRequests.length ? ` (${pendingRequests.length})` : ""}</span>
+                      </button>
+                    )}
+                    {can("students.edit") && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.menuItem}
+                        onClick={() => {
+                          setOpenMenu(null);
+                          setIsPhotoUploadOpen(true);
+                        }}
+                      >
+                        <Icon name="upload" size={16} />
+                        <span>Upload photos</span>
+                      </button>
+                    )}
+                    {can("owner") && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.menuItem}
+                        onClick={() => {
+                          setOpenMenu(null);
+                          navigate(`/admin/students/bulk-edit${classSectionId ? `?classSectionId=${classSectionId}` : ""}`);
+                        }}
+                      >
+                        <Icon name="edit" size={16} />
+                        <span>Bulk edit class</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {can("students.edit") && (
-              <>
-                <Button type="button" variant="outline" onClick={() => setIsPhotoUploadOpen(true)}>
-                  Upload photos
-                </Button>
-                <Button type="button" variant="outline" icon={<Icon name="printer" />} onClick={printIdCards}>
-                  Print ID cards
-                </Button>
-                <Button type="button" icon={<Icon name="plus" />} onClick={openModal}>
-                  New Student
-                </Button>
-              </>
+              <Button
+                type="button"
+                icon={<Icon name="plus" />}
+                onClick={() => {
+                  setOpenMenu(null);
+                  openModal();
+                }}
+              >
+                New Student
+              </Button>
             )}
           </div>
         }

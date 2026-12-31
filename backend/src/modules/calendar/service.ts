@@ -176,7 +176,7 @@ export const copyFromSession = async (actor: Actor, body: any) => {
 //  2. Reminder: on the last working day before a holiday (from 2 PM) — "Tomorrow is a holiday".
 // Only between 8 AM and 8 PM India time; anything due overnight goes out in the morning.
 
-const QUIET_MS = 10 * 60_000;
+const QUIET_MS = 30 * 60_000;
 const istHour = () => new Date(Date.now() + IST).getUTCHours();
 const linkFor = (role: string) => (role === "TEACHER" ? "/teacher/calendar" : role === "STUDENT" ? "/student/calendar" : "/admin/calendar");
 const whoFor = (role: string): Audience => (role === "STUDENT" ? "STUDENTS" : "STAFF");
@@ -211,7 +211,7 @@ const sendSummary = async () => {
           ? `School will be closed on ${when(first)}.${first.description ? ` ${first.description}` : ""}`
           : `Next: ${first.title} (${when(first)}). See the school calendar for all dates.`,
       link: linkFor(u.role),
-      dedupeKey: `calendar-summary:${mine.map((e) => e.id).join(",")}:${Date.now()}`,
+      dedupeKey: `calendar-summary:${todayIso()}:${mine.map((e) => e.id).join(",")}`,
     });
   }
   await notify(items);
@@ -281,5 +281,5 @@ export const runCalendarNotifications = async () => {
 
 export const startCalendarJob = () => {
   const run = () => runCalendarNotifications().catch((err) => console.error("[Calendar] Notifications failed:", err?.message ?? err));
-  setInterval(run, 5 * 60_000).unref();
+  setInterval(run, 30 * 60_000).unref();
 };

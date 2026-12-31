@@ -760,6 +760,32 @@ thead .stickyCol2 {
 .remarkInput {
   width: 100%;
   min-width: 220px;
+  box-sizing: border-box;
+  padding: 0.48rem 0.65rem;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  color: var(--erp-text);
+  font: inherit;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  transition: border-color var(--erp-transition-fast), box-shadow var(--erp-transition-fast);
+}
+
+.remarkInput::placeholder {
+  color: var(--erp-text-muted);
+}
+
+.remarkInput:focus {
+  outline: none;
+  border-color: var(--erp-primary-600);
+  box-shadow: 0 0 0 3px var(--erp-primary-100);
+}
+
+.remarkInput:disabled {
+  background: var(--erp-bg);
+  opacity: 0.75;
+  cursor: default;
 }
 
 /* Assessment schemes */
@@ -1096,5 +1122,145 @@ thead .stickyCol2 {
     border: none;
     background: none;
     color: var(--erp-primary-700);
+  }
+}
+
+.remarkCell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 240px;
+}
+
+.presetSelect {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-bg);
+  color: var(--erp-text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+}
+
+.presetSelect:focus {
+  outline: none;
+  border-color: var(--erp-primary-600);
+}
+
+.fillRemarkSelect {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  color: var(--erp-text);
+  font: inherit;
+  font-size: 0.82rem;
+  max-width: 100%;
+  width: min(260px, 100%);
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+}
+
+.remarksCards {
+  display: none;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.remarkCard {
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface);
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.remarkCardHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--erp-text);
+  font-size: 0.95rem;
+}
+
+.remarkCardRoll {
+  font-size: 0.8rem;
+  color: var(--erp-text-muted);
+  font-weight: 600;
+}
+
+.areaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.areaBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.areaLabel {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--erp-text-muted);
+}
+
+.gradePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.gradePill {
+  flex: 1 1 auto;
+  min-width: 2rem;
+  padding: 0.35rem 0.4rem;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-bg);
+  color: var(--erp-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.gradePillActive {
+  background: var(--erp-primary-600);
+  border-color: var(--erp-primary-600);
+  color: #fff;
+}
+
+.gradePill:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 760px) {
+  .remarksDesktopOnly {
+    display: none;
+  }
+
+  .remarksCards {
+    display: flex;
+  }
+
+  .remarkCell {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .remarkInput {
+    min-width: 0;
   }
 }

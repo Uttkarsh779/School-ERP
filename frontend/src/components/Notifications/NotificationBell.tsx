@@ -35,13 +35,13 @@ const timeAgo = (iso: string) => {
 };
 
 // Bell with unread count; the panel lists recent notifications and offers to turn on
-// phone notifications. Checks for new ones every minute.
+// phone notifications. Checks for new ones every 5 minutes.
 const NotificationBell = () => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { data } = useGetMyNotificationsQuery(undefined, { pollingInterval: 60_000 });
+  const { data } = useGetMyNotificationsQuery(undefined, { pollingInterval: 5 * 60_000 });
   const [markRead] = useMarkNotificationReadMutation();
   const [markAll] = useMarkAllNotificationsReadMutation();
   const push = usePushNotifications();

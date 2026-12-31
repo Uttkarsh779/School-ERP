@@ -69,14 +69,14 @@ export const onResultsPublished = (examId: number) =>
   notifyLater(async () => {
     const exam = await prisma.exam.findUnique({ where: { id: examId }, select: { name: true, classSectionId: true } });
     if (!exam) return [];
-    const stamp = Date.now();
+    const stamp = istDate();
     return (await studentUsers({ classSectionId: exam.classSectionId })).map((s: any) => ({
       userId: s.userId,
       type: "RESULTS",
       title: `${exam.name} results are out`,
       body: `${s.name}'s report card for ${exam.name} is now available.`,
       link: "/student/report-card",
-      dedupeKey: `results:${examId}:${stamp}`, // a re-publish after a correction is news too
+      dedupeKey: `results:${examId}:${stamp}`, // at most once per day if re-published
     }));
   });
 
@@ -100,7 +100,7 @@ export const onDateSheetChanged = (examId: number) =>
   notifyLater(async () => {
     const exam = await prisma.exam.findUnique({ where: { id: examId }, select: { name: true, classSectionId: true } });
     if (!exam) return [];
-    const stamp = Date.now();
+    const stamp = istDate();
     return (await studentUsers({ classSectionId: exam.classSectionId })).map((s: any) => ({
       userId: s.userId,
       type: "NOTICE",
@@ -114,7 +114,7 @@ export const onDateSheetChanged = (examId: number) =>
 // ---- A term or final result published for a class (term 0 = final).
 export const onTermResultPublished = (classSectionId: number, term: number, oneResult = false) =>
   notifyLater(async () => {
-    const stamp = Date.now(); // a re-publish after a correction is news too
+    const stamp = istDate(); // at most once per day if re-published
     const what = oneResult ? "Annual result" : term === 0 ? "Final result" : `Term ${term} result`;
     return (await studentUsers({ classSectionId })).map((s: any) => ({
       userId: s.userId,
@@ -292,8 +292,8 @@ export const sendFeeReminders = async () => {
   if (sent.length) console.log(`[Notifications] Fee reminders sent: ${sent.length}`);
 };
 
-// Checks hourly; sends only between 9 AM and 7 PM India time so nobody is woken up. The
-// dedupe keys make repeated runs harmless.
+// Checks every 4 hours; sends only between 9 AM and 7 PM India time so nobody is woken up.
+// The dedupe keys make repeated runs harmless.
 export const startFeeReminderJob = () => {
   const run = () => {
     const hour = new Date(Date.now() + IST).getUTCHours();
@@ -304,5 +304,5 @@ export const startFeeReminderJob = () => {
       .catch((err) => console.error("[Notifications] Fee reminders failed:", err?.message ?? err));
   };
   setTimeout(run, 60_000);
-  setInterval(run, 60 * 60_000).unref();
+  setInterval(run, 4 * 60 * 60_000).unref();
 };
