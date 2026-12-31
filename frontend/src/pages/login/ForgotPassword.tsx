@@ -57,6 +57,7 @@ const ForgotPassword: React.FC<{ mode: Mode; onBack: () => void }> = ({ mode, on
       setIdentifier(id);
       setSentMessage(res.message);
       setCooldown(RESEND_SECONDS);
+      resetForm.reset({ code: "", newPassword: "", confirmPassword: "" });
       setStep("reset");
     } catch (e) {
       toast.error(errMessage(e, "The code couldn't be sent. Please try again."));
@@ -84,8 +85,9 @@ const ForgotPassword: React.FC<{ mode: Mode; onBack: () => void }> = ({ mode, on
             ? "Enter your email or mobile number. We'll send you a 6-digit code."
             : "Enter the admission number. We'll send a 6-digit code by SMS to the registered mobile number."}
         </p>
-        <form onSubmit={requestForm.handleSubmit((d) => sendCode(d.identifier.trim()))} className={styles.form}>
+        <form key="request-form" onSubmit={requestForm.handleSubmit((d) => sendCode(d.identifier.trim()))} className={styles.form}>
           <Input
+            key="identifier"
             name="identifier"
             label={isStaff ? "Email or Mobile Number" : "Admission Number"}
             type="text"
@@ -104,8 +106,8 @@ const ForgotPassword: React.FC<{ mode: Mode; onBack: () => void }> = ({ mode, on
     <>
       <h1 className={styles.title}>Enter the code</h1>
       <p className={styles.subtitle}>{sentMessage} It expires in 10 minutes.</p>
-      <form onSubmit={resetForm.handleSubmit(onReset)} className={styles.form}>
-        <Input name="code" label="6-digit code" type="text" register={resetForm.register} errors={resetForm.formState.errors} required placeholder="123456" />
+      <form key="reset-form" onSubmit={resetForm.handleSubmit(onReset)} className={styles.form}>
+        <Input key="code" name="code" label="6-digit code" type="text" register={resetForm.register} errors={resetForm.formState.errors} required placeholder="123456" />
         <Input name="newPassword" label="New password" type="password" register={resetForm.register} errors={resetForm.formState.errors} required />
         <Input name="confirmPassword" label="Confirm new password" type="password" register={resetForm.register} errors={resetForm.formState.errors} required />
         <Button type="submit" buttonType="primary" isLoading={resetting} title="Change password" />

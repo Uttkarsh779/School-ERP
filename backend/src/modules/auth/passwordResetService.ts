@@ -72,17 +72,52 @@ const deliver = async (target: Target, code: string) => {
   if (target.channel === "EMAIL") {
     const to = test.email || target.to!;
     const text =
-      `Hello ${target.name},\n\n` +
-      `Your ${school} password reset code is: ${code}\n\n` +
-      `It expires in ${CODE_TTL_MIN} minutes. If you didn't ask to reset your password, ignore this email; your password stays the same.` +
+      `${school}\n\n` +
+      `Hi ${target.name},\n\n` +
+      `Use this code to reset your password:\n\n` +
+      `${code}\n\n` +
+      `This code expires in ${CODE_TTL_MIN} minutes.\n` +
+      `If you didn't request this, you can ignore this email.\n\n` +
+      `${school} · Do not reply to this email.` +
       (test.email ? `\n\n[Test mode: meant for ${target.to}]` : "");
-    const html =
-      `<p>Hello ${escapeHtml(target.name)},</p>` +
-      `<p>Your ${escapeHtml(school)} password reset code is:</p>` +
-      `<p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:16px 0">${code}</p>` +
-      `<p>It expires in ${CODE_TTL_MIN} minutes. If you didn't ask to reset your password, ignore this email; your password stays the same.</p>` +
-      (test.email ? `<p style="color:#888">[Test mode: meant for ${escapeHtml(target.to!)}]</p>` : "");
-    await sendMail({ to, subject: `${school} password reset code: ${code}`, text, html });
+
+    const html = `<!doctype html>
+<html>
+  <body style="margin:0;padding:24px 16px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:28px;">
+            <tr>
+              <td style="font-size:15px;font-weight:700;color:#111827;padding-bottom:18px;border-bottom:1px solid #f1f5f9;">
+                ${escapeHtml(school)}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-top:20px;font-size:14px;line-height:1.6;color:#374151;">
+                <p style="margin:0 0 12px;">Hi ${escapeHtml(target.name)},</p>
+                <p style="margin:0 0 16px;">Use this code to reset your password:</p>
+                <div style="background:#f3f4f6;border-radius:6px;padding:14px;text-align:center;font-family:'Courier New',Courier,monospace;font-size:28px;font-weight:700;letter-spacing:6px;color:#111827;margin:0 0 16px;">
+                  ${code}
+                </div>
+                <p style="margin:0 0 8px;font-size:13px;color:#6b7280;">This code expires in ${CODE_TTL_MIN} minutes.</p>
+                <p style="margin:0;font-size:13px;color:#6b7280;">If you didn't request this, you can safely ignore this email.</p>
+                ${test.email ? `<p style="margin:12px 0 0;font-size:12px;color:#9ca3af;">[Test mode: meant for ${escapeHtml(target.to!)}]</p>` : ""}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-top:20px;margin-top:20px;border-top:1px solid #f1f5f9;font-size:12px;color:#9ca3af;">
+                ${escapeHtml(school)} &middot; Do not reply to this email.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+    await sendMail({ to, subject: `${school}: Password reset code`, text, html });
     return maskEmail(to);
   }
   const to = normalizePhone(test.phone) || target.to!;
