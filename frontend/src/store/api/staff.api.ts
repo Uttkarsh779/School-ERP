@@ -50,6 +50,18 @@ export const staffApi = erpApi.injectEndpoints({
   }),
 });
 
+export const TEACHING_STAFF_CATEGORIES = new Set([
+  "TEACHER",
+  "PRINCIPAL",
+  "VICE_PRINCIPAL",
+  "COORDINATOR",
+  "ACADEMIC_HEAD",
+]);
+
+/** Active teaching staff eligible for class-teacher, subject-teacher, and timetable assignment. */
+export const isTeachingStaff = (staff: Pick<IStaff, "staffCategory" | "isActive">) =>
+  staff.isActive !== false && TEACHING_STAFF_CATEGORIES.has((staff.staffCategory || "TEACHER").toUpperCase());
+
 export const {
   useGetStaffListQuery,
   useGetStaffByIdQuery,

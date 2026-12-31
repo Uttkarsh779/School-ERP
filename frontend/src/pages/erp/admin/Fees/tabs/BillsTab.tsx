@@ -44,9 +44,11 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [period, setPeriod] = useState<{ month: number; year: number } | null>(null);
   const [classId, setClassId] = useState("");
+  const [genTargetClassId, setGenTargetClassId] = useState("");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [preview, setPreview] = useState<CollectionPeriodPreview | null>(null);
+  const [genClassId, setGenClassId] = useState("");
   const [cancelling, setCancelling] = useState<IInvoice | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [bulkAction, setBulkAction] = useState<"cancel" | "recalculate" | null>(null);
@@ -123,10 +125,18 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
     }
   };
 
-  const openPreview = async () => {
+  const openPreview = async (targetClassId = genTargetClassId) => {
     if (!period || !session) return;
+    setGenClassId(targetClassId);
     try {
-      setPreview(await previewBills({ billingMonth: period.month, billingYear: period.year, sessionId: session.id }).unwrap());
+      setPreview(
+        await previewBills({
+          billingMonth: period.month,
+          billingYear: period.year,
+          sessionId: session.id,
+          ...(targetClassId ? { classSectionId: Number(targetClassId) } : {}),
+        }).unwrap()
+      );
     } catch (err) {
       toast.error(getErrorMessage(err, "Couldn't preview the bills"));
     }
@@ -135,7 +145,12 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
   const confirmGenerate = async () => {
     if (!period || !session) return;
     try {
-      const res = await generateBills({ billingMonth: period.month, billingYear: period.year, sessionId: session.id }).unwrap();
+      const res = await generateBills({
+        billingMonth: period.month,
+        billingYear: period.year,
+        sessionId: session.id,
+        ...(genClassId ? { classSectionId: Number(genClassId) } : {}),
+      }).unwrap();
       toast.success(`${res.newlyGenerated} bill(s) generated · ${res.alreadyBilled} already existed`);
       setPreview(null);
     } catch (err) {
@@ -291,9 +306,15 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
               }}
               options={periodOptions.map((p) => ({ label: `${MONTH_NAMES[p.month - 1]} ${p.year}`, value: `${p.month}-${p.year}` }))}
             />
+            <Select
+              aria-label="Class for bill generation"
+              value={genTargetClassId}
+              onChange={(e) => setGenTargetClassId(e.target.value)}
+              options={[{ label: "All classes", value: "" }, ...(classSections ?? []).map((cs) => ({ label: classLabel(cs), value: String(cs.id) }))]}
+            />
             {canCollect && (
               <>
-                <Button size="sm" onClick={openPreview} isLoading={previewing}>
+                <Button size="sm" onClick={() => openPreview(genTargetClassId)} isLoading={previewing}>
                   Generate missing bills
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => openBulk("recalculate")} title="After fixing a fee structure or concession">
@@ -375,6 +396,15 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
 
       {preview && (
         <Modal title={`Generate bills · ${periodLabelText}`} onClose={() => setPreview(null)}>
+          <div style={{ marginBottom: "0.75rem" }}>
+            <Select
+              label="Class"
+              value={genClassId}
+              disabled={previewing}
+              onChange={(e) => openPreview(e.target.value)}
+              options={[{ label: "All classes", value: "" }, ...(classSections ?? []).map((cs) => ({ label: classLabel(cs), value: String(cs.id) }))]}
+            />
+          </div>
           <div className={styles.summaryBox}>
             <div className={styles.summaryLine}><span>Eligible students</span><strong>{preview.totalEligible}</strong></div>
             <div className={styles.summaryLine}><span>Already billed (skipped)</span><strong>{preview.alreadyBilled}</strong></div>
@@ -386,7 +416,7 @@ const BillsTab = ({ isSuperAdmin }: { isSuperAdmin: boolean }) => {
           </p>
           <div className={styles.formActions}>
             <Button variant="outline" onClick={() => setPreview(null)}>Cancel</Button>
-            <Button onClick={confirmGenerate} isLoading={generating} disabled={!preview.newlyGenerated}>
+            <Button onClick={confirmGenerate} isLoading={generating || previewing} disabled={previewing || !preview.newlyGenerated}>
               Generate {preview.newlyGenerated} bill(s)
             </Button>
           </div>

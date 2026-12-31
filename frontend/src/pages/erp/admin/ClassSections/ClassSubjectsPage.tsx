@@ -19,7 +19,7 @@ import {
 } from "../../../../components/ui";
 import type { SelectOption, TableColumn } from "../../../../components/ui";
 import { useGetClassSectionsQuery } from "../../../../store/api/classSections.api";
-import { useGetStaffListQuery } from "../../../../store/api/staff.api";
+import { isTeachingStaff, useGetStaffListQuery } from "../../../../store/api/staff.api";
 import {
   useAssignSubjectTeacherMutation,
   useCreateSubjectMutation,
@@ -62,7 +62,7 @@ const ClassSubjectsPage = () => {
 
   const staffOptions: SelectOption[] = [
     { label: "Unassigned", value: "" },
-    ...(staffList ?? []).map((s) => ({ label: s.user?.name ?? s.user?.email ?? `Staff #${s.id}`, value: String(s.id) })),
+    ...(staffList ?? []).filter(isTeachingStaff).map((s) => ({ label: s.user?.name ?? s.user?.email ?? `Staff #${s.id}`, value: String(s.id) })),
   ];
 
   const handleAdd = async (e: React.FormEvent) => {

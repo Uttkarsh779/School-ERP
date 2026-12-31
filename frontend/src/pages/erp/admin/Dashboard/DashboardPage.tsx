@@ -23,6 +23,7 @@ const DashboardPage = () => {
   const navigate = useNavigate();
   const user = useAppSelector((s) => s.auth.user);
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
+  const isAccountant = user?.role === "ACCOUNTANT";
   const can = useCan();
   const canOpen = (path: string) => canOpenPath(user?.role, path);
   const firstName = user?.name?.split(" ").find((w) => w && !w.endsWith(".")); // "Dr. Alok" -> Alok
@@ -91,14 +92,14 @@ const DashboardPage = () => {
       cta: "Set up fees",
       to: "/admin/fees?tab=structures",
     });
-  if (att.notMarked.length && att.classesTotal)
+  if (!isAccountant && att.notMarked.length && att.classesTotal)
     actions.push({
       tone: "warning",
       title: `Attendance not marked today in ${att.notMarked.length} of ${att.classesTotal} classes`,
       cta: "View",
       to: "/admin/attendance",
     });
-  if (attention.subjectsWithoutTeacher.length)
+  if (!isAccountant && attention.subjectsWithoutTeacher.length)
     actions.push({
       tone: "warning",
       title: `${attention.subjectsWithoutTeacher.length} subject(s) have no allocated teacher`,
@@ -106,7 +107,7 @@ const DashboardPage = () => {
       cta: "Allocate",
       to: "/admin/timetable",
     });
-  if (attention.classesWithoutTeacher.length)
+  if (!isAccountant && attention.classesWithoutTeacher.length)
     actions.push({
       tone: "warning",
       title: `${attention.classesWithoutTeacher.length} class(es) have no class teacher`,
@@ -125,58 +126,69 @@ const DashboardPage = () => {
 
       <div className={styles.statsGrid}>
         <StatCard label="Active students" value={data.studentCount} icon={<Icon name="graduationCap" />} />
-        <StatCard label="Staff" value={data.staffCount} icon={<Icon name="users" />} />
-        <StatCard label="Class sections" value={data.classSectionCount} icon={<Icon name="layers" />} />
+        {isAccountant ? (
+          <>
+            <StatCard label="Collected today" value={inr(fees.collectedToday)} icon={<Icon name="building" />} />
+            <StatCard label="Collected this month" value={inr(fees.collectedThisMonth)} icon={<Icon name="fileText" />} />
+          </>
+        ) : (
+          <>
+            <StatCard label="Staff" value={data.staffCount} icon={<Icon name="users" />} />
+            <StatCard label="Class sections" value={data.classSectionCount} icon={<Icon name="layers" />} />
+          </>
+        )}
       </div>
 
       {/* TODAY */}
       <div className={styles.sectionTitle}>Today</div>
-      <div className={styles.twoCol}>
-        <Card
-          title="Attendance today"
-          action={canOpen("/admin/attendance") && <Button size="sm" variant="ghost" onClick={() => navigate("/admin/attendance")}>Reports →</Button>}
-        >
-          <div className={styles.widgetBody}>
-            <div className={styles.miniStatRow}>
-              <div className={styles.miniStat}>
-                <div className={styles.miniStatValue}>
-                  {att.classesMarked}/{att.classesTotal}
+      <div className={isAccountant ? undefined : styles.twoCol}>
+        {!isAccountant && (
+          <Card
+            title="Attendance today"
+            action={canOpen("/admin/attendance") && <Button size="sm" variant="ghost" onClick={() => navigate("/admin/attendance")}>Reports →</Button>}
+          >
+            <div className={styles.widgetBody}>
+              <div className={styles.miniStatRow}>
+                <div className={styles.miniStat}>
+                  <div className={styles.miniStatValue}>
+                    {att.classesMarked}/{att.classesTotal}
+                  </div>
+                  <div className={styles.miniStatLabel}>Classes marked</div>
                 </div>
-                <div className={styles.miniStatLabel}>Classes marked</div>
+                <div className={styles.miniStat}>
+                  <div className={styles.miniStatValue}>{formatPct(att.presentPercentage)}</div>
+                  <div className={styles.miniStatLabel}>Present</div>
+                </div>
+                <div className={styles.miniStat}>
+                  <div className={styles.miniStatValue}>{att.counts.ABSENT}</div>
+                  <div className={styles.miniStatLabel}>Absent</div>
+                </div>
               </div>
-              <div className={styles.miniStat}>
-                <div className={styles.miniStatValue}>{formatPct(att.presentPercentage)}</div>
-                <div className={styles.miniStatLabel}>Present</div>
-              </div>
-              <div className={styles.miniStat}>
-                <div className={styles.miniStatValue}>{att.counts.ABSENT}</div>
-                <div className={styles.miniStatLabel}>Absent</div>
-              </div>
+              {att.classesTotal > 0 && (
+                <div className={styles.track} aria-label="Classes marked today">
+                  <div className={styles.bar} style={{ width: `${(att.classesMarked / att.classesTotal) * 100}%` }} />
+                </div>
+              )}
+              {att.notMarked.length > 0 ? (
+                <div>
+                  <div className={styles.widgetSectionTitle}>Not marked yet</div>
+                  <ul className={styles.chipList}>
+                    {att.notMarked.slice(0, 10).map((c) => (
+                      <li key={c.classSectionId} className={styles.chip} title={c.classTeacher ? `Class teacher: ${c.classTeacher}` : "No class teacher"}>
+                        {c.classSection}
+                        <span className={styles.widgetMuted}> · {c.classTeacher ?? "no teacher"}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : att.classesTotal > 0 ? (
+                <p className={styles.widgetMuted}>Every class has marked attendance today.</p>
+              ) : (
+                <p className={styles.widgetMuted}>No classes with students in the current session.</p>
+              )}
             </div>
-            {att.classesTotal > 0 && (
-              <div className={styles.track} aria-label="Classes marked today">
-                <div className={styles.bar} style={{ width: `${(att.classesMarked / att.classesTotal) * 100}%` }} />
-              </div>
-            )}
-            {att.notMarked.length > 0 ? (
-              <div>
-                <div className={styles.widgetSectionTitle}>Not marked yet</div>
-                <ul className={styles.chipList}>
-                  {att.notMarked.slice(0, 10).map((c) => (
-                    <li key={c.classSectionId} className={styles.chip} title={c.classTeacher ? `Class teacher: ${c.classTeacher}` : "No class teacher"}>
-                      {c.classSection}
-                      <span className={styles.widgetMuted}> · {c.classTeacher ?? "no teacher"}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : att.classesTotal > 0 ? (
-              <p className={styles.widgetMuted}>Every class has marked attendance today.</p>
-            ) : (
-              <p className={styles.widgetMuted}>No classes with students in the current session.</p>
-            )}
-          </div>
-        </Card>
+          </Card>
+        )}
 
         <Card title="Fees" action={canOpen("/admin/fees") && <Button size="sm" variant="ghost" onClick={() => navigate("/admin/fees")}>Fee management →</Button>}>
           <div className={styles.widgetBody}>
@@ -250,6 +262,8 @@ const DashboardPage = () => {
       )}
 
       {/* THIS MONTH */}
+      {!isAccountant && (
+      <>
       <div className={styles.sectionTitle}>This month</div>
       <div className={styles.threeCol}>
         <Card title="Attendance" subtitle={`School-wide · classes below ${month.lowThreshold}%`}>
@@ -335,6 +349,8 @@ const DashboardPage = () => {
           </div>
         </Card>
       </div>
+      </>
+      )}
 
       {/* SUPER ADMIN ONLY */}
       {isSuperAdmin && (

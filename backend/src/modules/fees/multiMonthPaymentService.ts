@@ -42,6 +42,7 @@ export interface IMultiMonthPaymentInput {
   paymentMode: FeeMode;
   transactionRef?: string;
   notes?: string;
+  paidAt?: string;
 }
 
 // Helper to get month name
@@ -442,7 +443,23 @@ export const recordMultiMonthPayment = async (
     paymentMode,
     transactionRef,
     notes,
+    paidAt: rawPaidAt,
   } = input;
+
+  const istToday = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  let paymentDate = new Date();
+  if (rawPaidAt) {
+    const s = String(rawPaidAt).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(s))) {
+      throw new Error("Choose a valid payment date");
+    }
+    if (s > istToday) {
+      throw new Error("Payment date cannot be in the future");
+    }
+    if (s !== istToday) {
+      paymentDate = new Date(`${s}T12:00:00+05:30`);
+    }
+  }
 
   if (!selectedMonths || selectedMonths.length === 0) {
     throw new Error("Please select at least one month for payment.");
@@ -678,7 +695,7 @@ export const recordMultiMonthPayment = async (
         mode: paymentMode,
         status: PaymentStatus.SUCCESS,
         transactionRef,
-        paidAt: new Date(),
+        paidAt: paymentDate,
         recordedByUserId: adminUserId,
       },
     });

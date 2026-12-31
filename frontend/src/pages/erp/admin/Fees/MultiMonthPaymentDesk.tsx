@@ -50,6 +50,8 @@ const keyOf = (m: { month: number; year: number }) => `${m.month}-${m.year}`;
 // Phone picker shows at most this many students; search or the class filter narrows the rest.
 const PICK_LIMIT = 50;
 
+const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+
 const MultiMonthPaymentDesk = ({ initialStudentId, onPaymentSuccess }: MultiMonthPaymentDeskProps) => {
   // The counter may waive late fees; fee-head waivers and an overall discount are the Super
   // Admin's (the server refuses them from anyone else).
@@ -74,6 +76,7 @@ const MultiMonthPaymentDesk = ({ initialStudentId, onPaymentSuccess }: MultiMont
   const [lumpReason, setLumpReason] = useState("");
 
   const [paymentMode, setPaymentMode] = useState<"CASH" | "BANK_TRANSFER" | "UPI_MANUAL">("CASH");
+  const [paymentDate, setPaymentDate] = useState(todayIst);
   const [transactionRef, setTransactionRef] = useState("");
   const [notes, setNotes] = useState("");
   const [payAmount, setPayAmount] = useState("");
@@ -184,6 +187,7 @@ const MultiMonthPaymentDesk = ({ initialStudentId, onPaymentSuccess }: MultiMont
         waiveLateFines: canWaiveLate && waiveLateFines,
         paymentAmount: amount,
         paymentMode,
+        paidAt: paymentDate,
         transactionRef: transactionRef.trim() || undefined,
         notes: notes.trim() || undefined,
       }).unwrap();
@@ -567,6 +571,7 @@ const MultiMonthPaymentDesk = ({ initialStudentId, onPaymentSuccess }: MultiMont
                   </div>
                 </div>
                 <Input label="Amount received (₹)" inputMode="decimal" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} hint="Anything above the amount due is kept as advance credit." />
+                <Input label="Payment date" type="date" max={todayIst()} value={paymentDate} onChange={(e) => setPaymentDate(e.target.value || todayIst())} hint="Defaults to today. Pick an earlier date for backdated entries." />
                 <Select
                   label="Payment mode"
                   value={paymentMode}

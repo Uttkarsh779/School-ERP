@@ -203,12 +203,16 @@ export const listNoticesForUser = async (userId: number, role: Role) => {
   }
 
   const ownClassSectionIds = await getOwnClassSectionIds(userId, role);
+  const staff = role === "TEACHER" ? await findStaffByUserId(userId) : null;
+  const isTeachingStaff = role === "TEACHER" && (!staff || staff.staffCategory === "TEACHER");
 
   const notices = await prisma.notice.findMany({
     where: {
       OR: [
         { targetRole: null, targetClassSectionId: null },
-        { targetRole: role, targetClassSectionId: null },
+        ...(role !== "TEACHER" || isTeachingStaff
+          ? [{ targetRole: role, targetClassSectionId: null }]
+          : []),
         ...(ownClassSectionIds.length ? [{ targetClassSectionId: { in: ownClassSectionIds } }] : []),
       ],
     },

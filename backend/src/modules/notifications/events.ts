@@ -155,7 +155,17 @@ export const onNoticesPosted = (noticeIds: number[]) =>
         users = (await studentUsers({ classSectionId: n.targetClassSectionId })).map((s: any) => ({ id: s.userId, role: "STUDENT" }));
       } else {
         users = await prisma.user.findMany({
-          where: { isActive: true, role: { in: !n.targetRole ? ["STUDENT", ...STAFF_ROLES] : n.targetRole === "TEACHER" ? STAFF_ROLES : [n.targetRole] } },
+          where:
+            n.targetRole === "TEACHER"
+              ? {
+                  isActive: true,
+                  role: "TEACHER",
+                  OR: [{ staff: null }, { staff: { staffCategory: "TEACHER" } }],
+                }
+              : {
+                  isActive: true,
+                  role: { in: !n.targetRole ? ["STUDENT", ...STAFF_ROLES] : [n.targetRole] },
+                },
           select: { id: true, role: true },
         });
       }

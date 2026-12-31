@@ -198,17 +198,23 @@ export const previewCollectionPeriod = async (data: {
   let newlyGenerated = 0;
   let expectedAmount = 0;
 
-  for (const s of students) {
-    const calc = await calculateStudentCollectionBill(s.id, periodInfo, activeSessionId);
-    details.push(calc);
+  const CONCURRENCY = 15;
+  for (let i = 0; i < students.length; i += CONCURRENCY) {
+    const batch = students.slice(i, i + CONCURRENCY);
+    const batchCalcs = await Promise.all(
+      batch.map((s) => calculateStudentCollectionBill(s.id, periodInfo, activeSessionId))
+    );
+    for (const calc of batchCalcs) {
+      details.push(calc);
 
-    if (calc.isEligible) {
-      totalEligible++;
-      if (calc.alreadyBilled) {
-        alreadyBilled++;
-      } else {
-        newlyGenerated++;
-        expectedAmount += calc.totalPayableAmount;
+      if (calc.isEligible) {
+        totalEligible++;
+        if (calc.alreadyBilled) {
+          alreadyBilled++;
+        } else {
+          newlyGenerated++;
+          expectedAmount += calc.totalPayableAmount;
+        }
       }
     }
   }
@@ -261,20 +267,43 @@ export const generateCollectionPeriodBills = async (data: {
   let errorsCount = 0;
   let expectedAmount = 0;
 
-  for (const s of students) {
+  // Pre-load billing context and eligibility in parallel batches; keep billMonth sequential
+  // below so invoiceNumber generation remains strictly race-free.
+  const CONCURRENCY = 15;
+  const prepared: Array<{ ctx?: any; calc?: IStudentBillCalculation; err?: any }> = [];
+  for (let i = 0; i < students.length; i += CONCURRENCY) {
+    const batch = students.slice(i, i + CONCURRENCY);
+    const batchResults = await Promise.all(
+      batch.map(async (s) => {
+        try {
+          const ctx = await loadBillingContext(prisma, s.id, activeSessionId);
+          const calc = await calculateStudentCollectionBill(s.id, periodInfo, activeSessionId, ctx);
+          return { ctx, calc };
+        } catch (err) {
+          return { err };
+        }
+      })
+    );
+    prepared.push(...batchResults);
+  }
+
+  for (const item of prepared) {
+    if (item.err || !item.calc) {
+      errorsCount++;
+      continue;
+    }
+    const { ctx, calc } = item;
+    details.push(calc);
+
+    if (!calc.isEligible) continue;
+    totalEligible++;
+
+    if (calc.alreadyBilled) {
+      alreadyBilledCount++;
+      continue;
+    }
+
     try {
-      const ctx = await loadBillingContext(prisma, s.id, activeSessionId);
-      const calc = await calculateStudentCollectionBill(s.id, periodInfo, activeSessionId, ctx);
-      details.push(calc);
-
-      if (!calc.isEligible) continue;
-      totalEligible++;
-
-      if (calc.alreadyBilled) {
-        alreadyBilledCount++;
-        continue;
-      }
-
       // Per-head charges + the month's invoice, exactly as every other billing path creates them.
       const bill = computeMonthBill(ctx, periodInfo.billingMonth, periodInfo.billingYear);
       await prisma.$transaction((tx: any) => billMonth(tx, ctx, bill, data.appliedByUserId ?? null));

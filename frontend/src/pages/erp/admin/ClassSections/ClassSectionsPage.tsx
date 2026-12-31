@@ -24,7 +24,7 @@ import {
   useUpdateClassSectionMutation,
 } from "../../../../store/api/classSections.api";
 import { useGetSessionsQuery } from "../../../../store/api/sessions.api";
-import { useGetStaffListQuery } from "../../../../store/api/staff.api";
+import { isTeachingStaff, useGetStaffListQuery } from "../../../../store/api/staff.api";
 import styles from "./ClassSectionsPage.module.css";
 import { useCan } from "../../../../store/permissions";
 
@@ -86,10 +86,12 @@ const ClassSectionsPage = () => {
   );
   const staffOptions: SelectOption[] = [
     { label: "No class teacher", value: "" },
-    ...(staffList ?? []).map((staff) => {
-      const has = classOf.get(staff.id);
-      return { label: `${staff.user.name ?? staff.user.email}${has ? ` — class teacher of ${has}` : ""}`, value: staff.id, disabled: !!has };
-    }),
+    ...(staffList ?? [])
+      .filter((staff) => isTeachingStaff(staff) || staff.id === editingSection?.classTeacherId)
+      .map((staff) => {
+        const has = classOf.get(staff.id);
+        return { label: `${staff.user.name ?? staff.user.email}${has ? ` — class teacher of ${has}` : ""}`, value: staff.id, disabled: !!has };
+      }),
   ];
 
   const openCreateModal = () => {

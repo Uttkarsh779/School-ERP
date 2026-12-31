@@ -18,7 +18,7 @@ import TimetableGrid from "../../../../components/shared/TimetableGrid/Timetable
 import { groupTimetables, printTimetables } from "../../../../components/shared/Print/timetablePrint";
 import { useGetPublicWebsiteDataQuery } from "../../../../store/api/cms.api";
 import { useGetClassSectionsQuery } from "../../../../store/api/classSections.api";
-import { useGetStaffListQuery } from "../../../../store/api/staff.api";
+import { isTeachingStaff, useGetStaffListQuery } from "../../../../store/api/staff.api";
 import {
   useAssignSubjectTeacherMutation,
   useCreateSubjectMutation,
@@ -131,7 +131,7 @@ const AdminTimetablePage = () => {
 
   const staffOptions = [
     { value: "", label: "No teacher" },
-    ...(staffList?.map((s) => ({
+    ...(staffList?.filter(isTeachingStaff).map((s) => ({
       value: String(s.id),
       label: s.user.name ?? "",
     })) ?? []),
@@ -238,7 +238,7 @@ const AdminTimetablePage = () => {
               <Select
                 label="One teacher"
                 placeholder="Choose a teacher"
-                options={(staffList ?? []).map((s) => ({ value: String(s.id), label: s.user?.name ?? `Staff #${s.id}` }))}
+                options={(staffList ?? []).filter(isTeachingStaff).map((s) => ({ value: String(s.id), label: s.user?.name ?? `Staff #${s.id}` }))}
                 value={printTeacherId}
                 onChange={(e) => setPrintTeacherId(e.target.value)}
               />
