@@ -150,19 +150,19 @@
 }
 
 .bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
+  position: sticky;
+  bottom: 0.5rem;
+  z-index: 40;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6rem;
   align-items: center;
   justify-content: flex-end;
-  padding: 0.7rem 1.25rem;
+  padding: 0.75rem 1rem;
   background: var(--erp-surface, #fff);
-  border-top: 1px solid var(--erp-border);
-  box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.06);
+  border: 1px solid var(--erp-border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
 }
 
 .barText {

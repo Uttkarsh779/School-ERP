@@ -93,42 +93,42 @@ export const demandBillsDocument = async (batch: DemandBillBatch, school: PrintS
   const title = `Demand bills - ${batch.period.label} - ${scope} - ${n} bill${n === 1 ? "" : "s"}, ${pages.length} page${pages.length === 1 ? "" : "s"}`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
     <style>
-      :root{color-scheme:light;--ink:#1f4d36}
+      :root{color-scheme:light;--ink:#000000}
       *{box-sizing:border-box}
-      body{margin:0;font:8pt Arial,Helvetica,sans-serif;color:#17212f}
+      body{margin:0;font:8pt Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       @page{size:A4 portrait;margin:6mm}
       .page{break-after:page;page-break-after:always}
       .page:last-child{break-after:auto;page-break-after:auto}
-      .bill{height:95mm;padding:3mm 3.5mm 2.5mm;display:flex;flex-direction:column;gap:1.6mm;overflow:hidden;break-inside:avoid;border-bottom:1px dashed #8a94a3;position:relative}
+      .bill{height:95mm;padding:3mm 3.5mm 2.5mm;display:flex;flex-direction:column;gap:1.6mm;overflow:hidden;break-inside:avoid;border-bottom:1px dashed #4a5568;position:relative}
       .bill:last-child{border-bottom:0}
-      .bill:not(:last-child)::after{content:"✂";position:absolute;left:2mm;bottom:-2.3mm;font-size:8pt;color:#8a94a3;background:#fff;line-height:1}
-      header{display:flex;align-items:center;gap:3mm;padding-bottom:1.4mm;border-bottom:1.6px solid var(--ink)}
+      .bill:not(:last-child)::after{content:"✂";position:absolute;left:2mm;bottom:-2.3mm;font-size:8pt;color:#4a5568;background:#fff;line-height:1}
+      header{display:flex;align-items:center;gap:3mm;padding-bottom:1.4mm;border-bottom:1.8px solid #000}
       .logo{width:11mm;height:11mm;object-fit:contain}
-      .school{flex:1;min-width:0;font-size:7.2pt;color:#4a5361}
-      .school h1{margin:0;font:700 12.5pt Georgia,"Times New Roman",serif;letter-spacing:.03em;text-transform:uppercase;color:var(--ink)}
+      .school{flex:1;min-width:0;font-size:7.2pt;color:#1f2937}
+      .school h1{margin:0;font:700 12.5pt Georgia,"Times New Roman",serif;letter-spacing:.03em;text-transform:uppercase;color:#000}
       .title{display:flex;flex-direction:column;align-items:flex-end;text-align:right;line-height:1.25}
-      .title strong{font-size:10pt;color:var(--ink);letter-spacing:.04em}
-      .title span{font-size:8pt;font-weight:600}
-      .muted{color:#5b6573;font-weight:400 !important}
+      .title strong{font-size:10pt;color:#000;letter-spacing:.04em}
+      .title span{font-size:8pt;font-weight:700;color:#000}
+      .muted{color:#374151;font-weight:400 !important}
       .info{display:grid;grid-template-columns:1.8fr 1fr .8fr 1.35fr;gap:.8mm 2.5mm}
-      .info div{display:flex;gap:1.5mm;align-items:baseline;min-width:0;border-bottom:1px dotted #c3cad4;padding-bottom:.4mm}
-      .info small{color:#5b6573;font-size:6.8pt;white-space:nowrap}
-      .info b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:8.2pt}
+      .info div{display:flex;gap:1.5mm;align-items:baseline;min-width:0;border-bottom:1px dotted #6b7280;padding-bottom:.4mm}
+      .info small{color:#374151;font-size:6.8pt;white-space:nowrap}
+      .info b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:8.2pt;color:#000}
       .body{flex:1;display:flex;gap:3mm;min-height:0}
       table{flex:1;min-width:0;border-collapse:collapse;align-self:flex-start}
       table.summary{flex:1.15}
-      th,td{padding:.75mm 1.8mm;border:1px solid #d3d9e1;text-align:left;line-height:1.2}
-      th{background:#eef3ef;font-size:7pt;text-transform:uppercase;letter-spacing:.03em;color:#2a3a30}
+      th,td{padding:.75mm 1.8mm;border:1px solid #6b7280;text-align:left;line-height:1.2;color:#000}
+      th{background:#f3f4f6;font-size:7pt;text-transform:uppercase;letter-spacing:.03em;color:#000;font-weight:700;border-bottom:1.5px solid #000}
       .amt{text-align:right;white-space:nowrap;width:19mm}
-      tr.total td{background:#1f4d36;color:#fff;font-weight:700;font-size:9.5pt;border-color:#1f4d36}
-      .pay{width:33mm;display:flex;flex-direction:column;align-items:center;text-align:center;gap:.5mm;border:1px solid #d3d9e1;border-radius:2mm;padding:1.5mm 1mm;align-self:flex-start}
+      tr.total td{background:#eef1f4;color:#000;font-weight:800;font-size:9.6pt;border-top:2px solid #000;border-bottom:2px solid #000}
+      .pay{width:33mm;display:flex;flex-direction:column;align-items:center;text-align:center;gap:.5mm;border:1.2px solid #4a5568;border-radius:2mm;padding:1.5mm 1mm;align-self:flex-start}
       .qr{width:29mm;height:29mm;image-rendering:pixelated}
-      .scan{font-weight:700;font-size:6.8pt}
-      .upi{font-size:6.8pt;font-weight:600}
+      .scan{font-weight:700;font-size:6.8pt;color:#000}
+      .upi{font-size:6.8pt;font-weight:700;color:#000}
       .pay .muted{font-size:5.6pt;line-height:1.15}
-      footer{display:flex;align-items:flex-end;gap:4mm;font-size:6.8pt;color:#4a5361}
+      footer{display:flex;align-items:flex-end;gap:4mm;font-size:6.8pt;color:#1f2937}
       .notes{flex:1;line-height:1.3}
-      .sign{width:30mm;border-top:1px solid #5b6472;text-align:center;padding-top:.6mm;color:#17212f}
+      .sign{width:30mm;border-top:1px solid #000;text-align:center;padding-top:.6mm;color:#000;font-weight:600}
     </style></head><body>${pages.join("")}</body></html>`;
 };
 
