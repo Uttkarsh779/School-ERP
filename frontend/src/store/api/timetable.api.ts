@@ -53,6 +53,14 @@ export const timetableApi = erpApi.injectEndpoints({
       query: (id) => ({ url: `timetable/${id}`, method: "DELETE" }),
       invalidatesTags: ["Timetable"],
     }),
+    copyTimetableDay: builder.mutation<
+      { copiedCount: number; skippedCount: number; conflicts: string[] },
+      { classSectionId: number; sourceDay: number; targetDays: number[] }
+    >({
+      query: (body) => ({ url: "timetable/copy-day", method: "POST", body }),
+      transformResponse: (res: ApiEnvelope<{ copiedCount: number; skippedCount: number; conflicts: string[] }>) => res.data,
+      invalidatesTags: ["Timetable"],
+    }),
   }),
 });
 
@@ -64,4 +72,5 @@ export const {
   useLazyGetAllTimetablesQuery,
   useUpsertTimetableSlotMutation,
   useDeleteTimetableSlotMutation,
+  useCopyTimetableDayMutation,
 } = timetableApi;

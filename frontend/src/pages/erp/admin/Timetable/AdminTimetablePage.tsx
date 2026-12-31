@@ -25,6 +25,7 @@ import {
   useGetSubjectsQuery,
 } from "../../../../store/api/subjects.api";
 import {
+  useCopyTimetableDayMutation,
   useGetClassTimetableQuery,
   useGetTimetableSettingsQuery,
   useLazyGetAllTimetablesQuery,
@@ -81,8 +82,35 @@ const AdminTimetablePage = () => {
   }, [timetableSettings?.periodsPerDay]);
 
   const [fetchAll, { isFetching: isLoadingAll }] = useLazyGetAllTimetablesQuery();
+  const [copyDay, { isLoading: isCopyingDay }] = useCopyTimetableDayMutation();
+  const [copySourceDay, setCopySourceDay] = useState<number>(1);
+  const [copyTargetDays, setCopyTargetDays] = useState<number[]>([2, 3, 4, 5, 6]);
   const [printTeacherId, setPrintTeacherId] = useState("");
   const selectedClass = classSections?.find((c) => c.id === csId);
+
+  const DAYS = [
+    { value: 1, short: "Mon", label: "Monday" },
+    { value: 2, short: "Tue", label: "Tuesday" },
+    { value: 3, short: "Wed", label: "Wednesday" },
+    { value: 4, short: "Thu", label: "Thursday" },
+    { value: 5, short: "Fri", label: "Friday" },
+    { value: 6, short: "Sat", label: "Saturday" },
+  ];
+
+  const handleCopyDay = async () => {
+    if (!csId) return;
+    const targets = copyTargetDays.filter((d) => d !== copySourceDay);
+    if (targets.length === 0) return void toast.error("Select at least one target day to copy to.");
+    try {
+      const res = await copyDay({ classSectionId: csId, sourceDay: copySourceDay, targetDays: targets }).unwrap();
+      if (res.copiedCount > 0) toast.success(`Copied ${res.copiedCount} period(s) from ${DAYS.find((d) => d.value === copySourceDay)?.label}.`);
+      if (res.conflicts.length > 0) {
+        toast.warning(`${res.conflicts.length} period(s) skipped due to conflict: ${res.conflicts[0]}`);
+      }
+    } catch (err: any) {
+      toast.error(err?.data?.message ?? "Could not copy day schedule.");
+    }
+  };
 
   const handleSavePeriods = async () => {
     const n = Number(periodsInput);
@@ -328,12 +356,81 @@ const AdminTimetablePage = () => {
             {isLoadingSlots ? (
               <Spinner />
             ) : (
-              <TimetableGrid
-                slots={slots ?? []}
-                periodCount={Math.max(periodsPerDay, ...(slots ?? []).filter((s) => s.subjectId || s.staffId).map((s) => s.periodNumber))}
-                editable
-                onCellClick={openCellEditor}
-              />
+              <>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "flex-end",
+                    gap: "0.75rem",
+                    padding: "0.75rem 0.9rem",
+                    marginBottom: "1rem",
+                    border: "1px solid var(--erp-border)",
+                    borderRadius: "var(--erp-radius-md)",
+                    background: "var(--erp-bg)",
+                  }}
+                >
+                  <div style={{ minWidth: "150px" }}>
+                    <Select
+                      label="Copy schedule from"
+                      options={DAYS.map((d) => ({ value: String(d.value), label: d.label }))}
+                      value={String(copySourceDay)}
+                      onChange={(e) => {
+                        const nextSource = Number(e.target.value);
+                        setCopySourceDay(nextSource);
+                        setCopyTargetDays((prev) => prev.filter((d) => d !== nextSource));
+                      }}
+                    />
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", flex: "1 1 240px" }}>
+                    <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--erp-text-muted)" }}>To days</span>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", alignItems: "center" }}>
+                      {DAYS.filter((d) => d.value !== copySourceDay).map((d) => {
+                        const active = copyTargetDays.includes(d.value);
+                        return (
+                          <Button
+                            key={d.value}
+                            type="button"
+                            size="sm"
+                            variant={active ? "primary" : "outline"}
+                            onClick={() =>
+                              setCopyTargetDays((prev) =>
+                                prev.includes(d.value) ? prev.filter((x) => x !== d.value) : [...prev, d.value]
+                              )
+                            }
+                          >
+                            {d.short}
+                          </Button>
+                        );
+                      })}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setCopyTargetDays(DAYS.filter((d) => d.value !== copySourceDay).map((d) => d.value))}
+                      >
+                        All
+                      </Button>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    isLoading={isCopyingDay}
+                    disabled={copyTargetDays.filter((d) => d !== copySourceDay).length === 0}
+                    onClick={handleCopyDay}
+                  >
+                    Copy day
+                  </Button>
+                </div>
+
+                <TimetableGrid
+                  slots={slots ?? []}
+                  periodCount={Math.max(periodsPerDay, ...(slots ?? []).filter((s) => s.subjectId || s.staffId).map((s) => s.periodNumber))}
+                  editable
+                  onCellClick={openCellEditor}
+                />
+              </>
             )}
           </>
         )}

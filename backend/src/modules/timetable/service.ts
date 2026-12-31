@@ -169,3 +169,55 @@ export const deleteTimetableSlot = async (id: number) => {
   await prisma.substitution.deleteMany({ where: { timetableSlotId: id, date: { gte: todayDate() } } });
   return prisma.timetableSlot.delete({ where: { id } });
 };
+
+/**
+ * Copies every configured period from `sourceDay` to each `targetDays` for `classSectionId`,
+ * preserving teacher and room conflict checks per period. Conflicting periods are skipped
+ * and returned so the rest of the day still copies cleanly.
+ */
+export const copyTimetableDay = async (data: {
+  classSectionId: number;
+  sourceDay: number;
+  targetDays: number[];
+}) => {
+  const sourceSlots = await prisma.timetableSlot.findMany({
+    where: {
+      classSectionId: data.classSectionId,
+      dayOfWeek: data.sourceDay,
+      OR: [{ subjectId: { not: null } }, { staffId: { not: null } }, { room: { not: null } }],
+    },
+    orderBy: { periodNumber: "asc" },
+  });
+
+  if (sourceSlots.length === 0) {
+    throw new Error("No periods found on the selected source day to copy.");
+  }
+
+  const targetDays = [...new Set(data.targetDays)].filter((d) => d >= 1 && d <= 6 && d !== data.sourceDay);
+  if (targetDays.length === 0) {
+    throw new Error("Choose at least one target day different from the source day.");
+  }
+
+  let copiedCount = 0;
+  const conflicts: string[] = [];
+
+  for (const targetDay of targetDays) {
+    for (const s of sourceSlots) {
+      try {
+        await upsertTimetableSlot({
+          classSectionId: data.classSectionId,
+          dayOfWeek: targetDay,
+          periodNumber: s.periodNumber,
+          subjectId: s.subjectId,
+          staffId: s.staffId,
+          room: s.room,
+        });
+        copiedCount++;
+      } catch (err: any) {
+        conflicts.push(err?.message || `Conflict on day ${targetDay}, period ${s.periodNumber}`);
+      }
+    }
+  }
+
+  return { copiedCount, skippedCount: conflicts.length, conflicts };
+};

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { authenticateToken, authorizeRoles } from "../../middleware/auth";
 import { allow, SCHOOL_WIDE } from "../../config/permissions";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { deleteSlot, getClassTimetable, getMyTimetable, getSettings, patchSettings, postTimetableSlot } from "./controller";
+import { deleteSlot, getClassTimetable, getMyTimetable, getSettings, patchSettings, postCopyDay, postTimetableSlot } from "./controller";
 import { listTimetableForCurrentSession } from "./service";
 
 const router = Router();
@@ -26,6 +26,7 @@ router.get(
 );
 router.get("/mine", authorizeRoles(["TEACHER"]), asyncHandler(getMyTimetable));
 router.post("/", allow("academics.edit"), asyncHandler(postTimetableSlot));
+router.post("/copy-day", allow("academics.edit"), asyncHandler(postCopyDay));
 router.delete("/:id", allow("academics.edit"), asyncHandler(deleteSlot));
 
 export default router;

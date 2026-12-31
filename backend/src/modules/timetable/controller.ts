@@ -5,6 +5,7 @@ import { isClassTeacherOfSection } from "../classSections/service";
 import { getStudentByUserId } from "../students/service";
 import { getAllocatedStaffId } from "../subjects/service";
 import {
+  copyTimetableDay,
   deleteTimetableSlot,
   getTimetableSettings,
   listTimetableForClass,
@@ -97,6 +98,24 @@ export const postTimetableSlot = async (req: CustomRequest, res: Response): Prom
 export const deleteSlot = async (req: CustomRequest, res: Response): Promise<void> => {
   await deleteTimetableSlot(Number(req.params.id));
   res.status(200).json({ success: true, message: "Slot cleared" });
+};
+
+export const postCopyDay = async (req: CustomRequest, res: Response): Promise<void> => {
+  const classSectionId = Number(req.body?.classSectionId);
+  const sourceDay = Number(req.body?.sourceDay);
+  const targetDays = Array.isArray(req.body?.targetDays) ? req.body.targetDays.map(Number) : [];
+
+  if (!classSectionId || !sourceDay || sourceDay < 1 || sourceDay > 6 || targetDays.length === 0) {
+    res.status(400).json({ success: false, message: "classSectionId, sourceDay, and targetDays are required" });
+    return;
+  }
+
+  try {
+    const result = await copyTimetableDay({ classSectionId, sourceDay, targetDays });
+    res.status(200).json({ success: true, data: result });
+  } catch (err: any) {
+    sendError(res, err, "Failed to copy day schedule");
+  }
 };
 
 export const getSettings = async (_req: CustomRequest, res: Response): Promise<void> => {
