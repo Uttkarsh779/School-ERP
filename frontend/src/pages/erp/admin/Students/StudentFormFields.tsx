@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
-import type { FieldErrors, UseFormRegister } from "react-hook-form";
+import type { FieldErrors, UseFormRegister, UseFormWatch } from "react-hook-form";
 import { useLazyCheckStudentIdsQuery } from "../../../../store/api/students.api";
 import { FormGrid, FormSection, Input, Select } from "../../../../components/ui";
 import type { SelectOption } from "../../../../components/ui";
 import type { StudentFormValues } from "./studentForm";
 import { useGetHousesQuery } from "../../../../store/api/studentEdit.api";
+import { useGetTransportRoutesQuery, useGetVillagesQuery } from "../../../../store/api/transport.api";
 
 const genderOptions: SelectOption[] = [
   { label: "Male", value: "MALE" },
@@ -22,6 +23,7 @@ const categoryOptions: SelectOption[] = [
 
 interface StudentFormFieldsProps {
   register: UseFormRegister<StudentFormValues>;
+  watch?: UseFormWatch<StudentFormValues>;
   errors: FieldErrors<StudentFormValues>;
   classSectionOptions: SelectOption[];
   admissionNoHint?: string; // New Student form: says the number was filled in for them
@@ -40,9 +42,15 @@ const looksComplete = (key: IdKey, v: string) => (key === "aadharNumber" ? /^\d{
 
 // Two children can't share an Aadhaar number or APAAR ID. The form warns while typing
 // (and on leaving the field), and won't save while the clash remains. The server checks too.
-const StudentFormFields = ({ register, errors, classSectionOptions, admissionNoHint, studentId }: StudentFormFieldsProps) => {
+const StudentFormFields = ({ register, watch, errors, classSectionOptions, admissionNoHint, studentId }: StudentFormFieldsProps) => {
   const [checkIds] = useLazyCheckStudentIdsQuery();
   const { data: houses = [] } = useGetHousesQuery();
+  const isNew = !studentId;
+  const { data: villages = [] } = useGetVillagesQuery(undefined, { skip: !isNew });
+  const { data: routes = [] } = useGetTransportRoutesQuery(undefined, { skip: !isNew });
+  const usesTransport = watch ? watch("usesTransport") === "yes" : false;
+  const selectedVillageId = watch ? watch("transportVillageId") : "";
+  const selectedVillage = villages.find((v) => String(v.id) === selectedVillageId);
   const [warning, setWarning] = useState<Partial<Record<IdKey, string>>>({});
   const timers = useRef<Partial<Record<IdKey, number>>>({});
   const latest = useRef<Partial<Record<IdKey, string>>>({});
@@ -147,10 +155,64 @@ const StudentFormFields = ({ register, errors, classSectionOptions, admissionNoH
         <Input label="Aadhaar Number" inputMode="numeric" hint="12 digits" error={idMessage("aadharNumber")} {...idField("aadharNumber")} />
         <Input label="APAAR ID" error={idMessage("apaarId")} {...idField("apaarId")} />
         <Input label="Contact Number" {...register("contactNumber")} />
-        <Input label="Address" {...register("address")} />
         <Input label="Previous School" {...register("previousSchool")} />
+        <Input label="Residential Address" placeholder="House / Village / Post / Pin" style={{ gridColumn: "1 / -1" }} {...register("address")} />
       </FormGrid>
     </FormSection>
+
+    {isNew && (
+      <FormSection title="School Transport (Optional)">
+        <FormGrid>
+          <Select
+            label="Using School Transport?"
+            options={[
+              { label: "No", value: "no" },
+              { label: "Yes", value: "yes" },
+            ]}
+            {...register("usesTransport")}
+          />
+          {usesTransport && (
+            <>
+              <Select
+                label="Village / Location (optional)"
+                placeholder="Select village (or assign later)"
+                options={villages.map((v) => ({
+                  label: `${v.name} (₹${Number(v.monthlyFee).toLocaleString("en-IN")}/mo)`,
+                  value: String(v.id),
+                }))}
+                {...register("transportVillageId")}
+              />
+              {selectedVillage?.isOther && (
+                <Input
+                  label="Place Name"
+                  placeholder="Enter student's village / stop"
+                  {...register("transportOtherPlace")}
+                />
+              )}
+              <Select
+                label="Vehicle / Trip (optional)"
+                placeholder="Village's trip (default)"
+                options={routes.map((r) => ({
+                  label: `${r.vehicle ? `${r.vehicle.vehicleType ? `${r.vehicle.vehicleType} ` : ""}${r.vehicle.vehicleNo} · ` : ""}${r.tripNo ? `Trip ${r.tripNo} · ` : ""}${r.routeName}`,
+                  value: String(r.id),
+                }))}
+                {...register("transportRouteId")}
+              />
+              <Input label="Transport Start Date" type="date" {...register("transportStartDate")} />
+              <Select
+                label="First Month Billing"
+                options={[
+                  { label: "Full month", value: "FULL_MONTH" },
+                  { label: "Days used (prorated)", value: "PRORATED" },
+                  { label: "From next month", value: "NEXT_PERIOD" },
+                ]}
+                {...register("transportPolicy")}
+              />
+            </>
+          )}
+        </FormGrid>
+      </FormSection>
+    )}
   </>
   );
 };

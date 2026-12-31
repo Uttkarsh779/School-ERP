@@ -5,6 +5,7 @@ import { Role } from "../../generated/prisma/enums";
 import { hashPassword } from "../../utils/password";
 import type { Gender, StudentCategory } from "../../generated/prisma/enums";
 import { syncCurrentEnrollment } from "../sessions/enrollmentService";
+import { cleanOtherPlace } from "../transport/transportZoneService";
 
 const houseSelect = { select: { id: true, name: true, color: true } } as const;
 
@@ -145,6 +146,14 @@ const checkUniqueIds = async (data: StudentProfileFields & { admissionNo?: strin
   }
 };
 
+export type CreateStudentTransport = {
+  villageId?: number | null;
+  routeId?: number | null;
+  startDate?: Date;
+  policy?: "FULL_MONTH" | "PRORATED" | "NEXT_PERIOD";
+  otherPlace?: string;
+};
+
 // Every student gets a login at admission: they sign in with their admission number.
 export const createStudent = async (
   data: {
@@ -152,16 +161,45 @@ export const createStudent = async (
     rollNo: string;
     classSectionId: number;
     admissionNo: string;
-  } & StudentProfileFields
+  } & StudentProfileFields,
+  transport?: CreateStudentTransport
 ) => {
   await checkUniqueIds(data);
   const passwordHash = await hashPassword(defaultStudentPassword(data.admissionNo, data.dob));
   return prisma.$transaction(async (tx: any) => {
+    let routeId: number | null = null;
+    if (transport?.routeId) {
+      const rt = await tx.transportRoute.findUnique({ where: { id: transport.routeId }, select: { id: true } });
+      if (!rt) throw httpError(400, "Choose a valid transport trip");
+      routeId = rt.id;
+    }
+
     const user = await tx.user.create({
       data: { email: syntheticEmail(data.admissionNo), passwordHash, role: Role.STUDENT, name: data.name },
     });
-    const student = await tx.student.create({ data: { ...data, userId: user.id } });
+    const student = await tx.student.create({
+      data: { ...data, userId: user.id, ...(routeId ? { transportRouteId: routeId } : {}) },
+    });
     await syncCurrentEnrollment(tx, student.id);
+
+    if (transport?.villageId) {
+      const village = await tx.transportVillage.findUnique({ where: { id: transport.villageId } });
+      if (!village) throw httpError(404, "Transport location not found");
+      if (!village.isActive) throw httpError(400, "This transport location is inactive");
+      const otherPlace = await cleanOtherPlace(village, transport.otherPlace);
+      await tx.studentTransportAssignment.create({
+        data: {
+          studentId: student.id,
+          villageId: village.id,
+          otherPlace,
+          monthlyFee: village.monthlyFee,
+          startDate: transport.startDate ?? new Date(),
+          status: "ACTIVE",
+          policy: transport.policy ?? "FULL_MONTH",
+        },
+      });
+    }
+
     return student;
   });
 };

@@ -6,9 +6,9 @@ import { getClassRoster, getStudentOverviewForTeacher } from "./studentsService"
 import { getTeacherEditForm, teacherUpdateStudent } from "../students/profileEditService";
 import { getClassSheet, saveClassSheet, saveStudentDetails, studentTransportForm } from "../students/classSheetService";
 
-// Teacher-only views of the students they teach ("My Students").
+// Teacher views of the students they teach ("My Students"), plus Super Admin access to /class-sheet.
 const router = Router();
-router.use(authenticateToken, authorizeRoles(["TEACHER"]));
+router.use(authenticateToken);
 
 const idOf = (v: unknown, field: string) => {
   const n = Number(v);
@@ -18,20 +18,23 @@ const idOf = (v: unknown, field: string) => {
 
 router.get(
   "/students",
+  authorizeRoles(["TEACHER"]),
   asyncHandler(async (req: CustomRequest, res: Response) => {
     res.json({ success: true, data: await getClassRoster(req.user!.id, idOf(req.query.classSectionId, "classSectionId")) });
   })
 );
 
-// Class sheet: the whole class's details the office allowed, edited and saved at once.
+// Class sheet: the whole class's details (Super Admin: all fields; Class Teacher: allowed fields).
 router.get(
   "/class-sheet",
+  authorizeRoles(["TEACHER", "SUPER_ADMIN"]),
   asyncHandler(async (req: CustomRequest, res: Response) => {
-    res.json({ success: true, data: await getClassSheet(req.user!.id, idOf(req.query.classSectionId, "classSectionId")) });
+    res.json({ success: true, data: await getClassSheet({ id: req.user!.id, role: req.user!.role }, idOf(req.query.classSectionId, "classSectionId")) });
   })
 );
 router.put(
   "/class-sheet",
+  authorizeRoles(["TEACHER", "SUPER_ADMIN"]),
   asyncHandler(async (req: CustomRequest, res: Response) => {
     const result = await saveClassSheet({ id: req.user!.id, role: req.user!.role }, idOf(req.body?.classSectionId, "classSectionId"), req.body ?? {});
     // Problems on some rows: nothing saved; the sheet marks those rows.
@@ -43,6 +46,7 @@ router.put(
 // Class teachers with editing turned on: the edit form and saving it (own class only).
 router.get(
   "/students/:id/edit",
+  authorizeRoles(["TEACHER"]),
   asyncHandler(async (req: CustomRequest, res: Response) => {
     const id = idOf(req.params.id, "Student id");
     const form = await getTeacherEditForm(req.user!.id, id);
@@ -51,6 +55,7 @@ router.get(
 );
 router.patch(
   "/students/:id",
+  authorizeRoles(["TEACHER"]),
   asyncHandler(async (req: CustomRequest, res: Response) => {
     const actor = { id: req.user!.id, role: req.user!.role };
     const id = idOf(req.params.id, "Student id");

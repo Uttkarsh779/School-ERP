@@ -64,6 +64,7 @@ const StudentsPage = () => {
 
   const {
     register,
+    watch,
     handleSubmit,
     reset,
     getValues,
@@ -133,6 +134,15 @@ const StudentsPage = () => {
       nationality: values.nationality || undefined,
       previousSchool: values.previousSchool || undefined,
       houseId: values.houseId ? Number(values.houseId) : undefined,
+      ...(values.usesTransport === "yes"
+        ? {
+            transportVillageId: values.transportVillageId ? Number(values.transportVillageId) : undefined,
+            transportRouteId: values.transportRouteId ? Number(values.transportRouteId) : undefined,
+            transportStartDate: values.transportStartDate || undefined,
+            transportPolicy: (values.transportPolicy as "FULL_MONTH" | "PRORATED" | "NEXT_PERIOD") || "FULL_MONTH",
+            transportOtherPlace: values.transportOtherPlace || undefined,
+          }
+        : {}),
     };
 
     try {
@@ -295,6 +305,16 @@ const StudentsPage = () => {
                 Certificate register
               </Button>
             )}
+            {can("owner") && (
+              <Button
+                type="button"
+                variant="outline"
+                icon={<Icon name="edit" />}
+                onClick={() => navigate(`/admin/students/bulk-edit${classSectionId ? `?classSectionId=${classSectionId}` : ""}`)}
+              >
+                Bulk edit class
+              </Button>
+            )}
             {can("students.edit") && (
               <>
                 <Button type="button" variant="outline" onClick={() => setIsPhotoUploadOpen(true)}>
@@ -369,6 +389,7 @@ const StudentsPage = () => {
           <form onSubmit={handleSubmit(onSubmit)}>
             <StudentFormFields
               register={register}
+              watch={watch}
               errors={errors}
               classSectionOptions={classSectionOptions}
               admissionNoHint={suggestedAdmissionNo ? `Next number, filled in for you. Change it if needed.` : undefined}

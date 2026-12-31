@@ -148,14 +148,38 @@ export const postStudent = async (req: CustomRequest, res: Response): Promise<vo
     houseId = house.id;
   }
 
-  const student = await createStudent({
-    name,
-    rollNo,
-    classSectionId: Number(classSectionId),
-    admissionNo,
-    ...profileFields,
-    ...(houseId ? { houseId } : {}),
-  });
+  const transportVillageId = req.body.transportVillageId ? Number(req.body.transportVillageId) : null;
+  const transportRouteId = req.body.transportRouteId ? Number(req.body.transportRouteId) : null;
+  const transportStartDate = req.body.transportStartDate ? new Date(req.body.transportStartDate) : undefined;
+  const transportPolicy =
+    req.body.transportPolicy === "PRORATED" || req.body.transportPolicy === "NEXT_PERIOD"
+      ? req.body.transportPolicy
+      : "FULL_MONTH";
+  const transportOtherPlace = typeof req.body.transportOtherPlace === "string" ? req.body.transportOtherPlace : undefined;
+  if (transportStartDate && Number.isNaN(transportStartDate.getTime())) {
+    res.status(400).json({ success: false, message: "Pick a valid transport start date" });
+    return;
+  }
+
+  const student = await createStudent(
+    {
+      name,
+      rollNo,
+      classSectionId: Number(classSectionId),
+      admissionNo,
+      ...profileFields,
+      ...(houseId ? { houseId } : {}),
+    },
+    transportVillageId || transportRouteId
+      ? {
+          villageId: transportVillageId,
+          routeId: transportRouteId,
+          startDate: transportStartDate,
+          policy: transportPolicy,
+          otherPlace: transportOtherPlace,
+        }
+      : undefined
+  );
   res.status(201).json({ success: true, data: student });
 };
 

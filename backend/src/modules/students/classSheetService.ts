@@ -40,11 +40,14 @@ const ymd = (d: Date | null | undefined) => (d ? new Date(d).toISOString().slice
 const istToday = () => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())}T00:00:00Z`);
 const rollOrder = (a: { rollNo: string }, b: { rollNo: string }) => (Number(a.rollNo) || 9999) - (Number(b.rollNo) || 9999) || a.rollNo.localeCompare(b.rollNo);
 
-// Class teacher of this class, with editing on — or a message saying why not.
-const sheetAccess = async (userId: number, classSectionId: number) => {
-  const staff = await findStaffByUserId(userId);
+// Class teacher of this class with editing on, or Super Admin (all fields).
+const sheetAccess = async (actor: { id: number; role: string }, classSectionId: number) => {
   const cs = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { id: true, className: true, section: true, classTeacherId: true, sessionId: true } });
   if (!cs) throw httpError(404, "Class not found");
+  if (actor.role === "SUPER_ADMIN") {
+    return { staff: null, cs, state: "ON" as const, fields: [...PROFILE_FIELDS, "transport", "previousDues"] };
+  }
+  const staff = await findStaffByUserId(actor.id);
   if (!staff || cs.classTeacherId !== staff.id) throw httpError(403, "Only the class teacher of this class can edit its students");
   const state = teacherEditStateOf(staff);
   const fields = teacherFieldsOf(staff).filter((f) => f !== "photoUrl"); // photos: one student at a time
@@ -77,8 +80,8 @@ const loadClass = (classSectionId: number) =>
 const transportLabel = (villageName: string | null | undefined, routeName: string | null | undefined) =>
   villageName ? `${villageName}${routeName ? ` · ${routeName}` : ""}` : "Not on transport";
 
-export const getClassSheet = async (userId: number, classSectionId: number) => {
-  const { cs, state, fields } = await sheetAccess(userId, classSectionId);
+export const getClassSheet = async (actor: Actor, classSectionId: number) => {
+  const { cs, state, fields } = await sheetAccess(actor, classSectionId);
   const base = { classSection: { id: cs.id, label: `${cs.className} - ${cs.section}` }, state, labels: FIELD_LABELS };
   if (state !== "ON") return { ...base, message: state === "STOPPED" ? STOPPED_MESSAGE : NOT_ALLOWED_MESSAGE, fields: [], rows: [], options: null };
 
@@ -129,7 +132,7 @@ export const getClassSheet = async (userId: number, classSectionId: number) => {
 type SheetRow = { id: number; values: Record<string, unknown> };
 
 export const saveClassSheet = async (actor: Actor, classSectionId: number, body: { rows?: unknown }) => {
-  const { cs, state, fields } = await sheetAccess(actor.id, classSectionId);
+  const { cs, state, fields } = await sheetAccess(actor, classSectionId);
   if (state !== "ON") throw httpError(403, state === "STOPPED" ? STOPPED_MESSAGE : NOT_ALLOWED_MESSAGE);
   if (!Array.isArray(body.rows)) throw httpError(400, "Nothing to save");
   const rows = body.rows as SheetRow[];
@@ -319,7 +322,7 @@ export const saveClassSheet = async (actor: Actor, classSectionId: number, body:
 export const studentTransportForm = async (userId: number, studentId: number) => {
   const student = await prisma.student.findUnique({ where: { id: studentId }, select: { classSectionId: true } });
   if (!student) throw httpError(404, "Student not found");
-  const { state, fields } = await sheetAccess(userId, student.classSectionId);
+  const { state, fields } = await sheetAccess({ id: userId, role: "TEACHER" }, student.classSectionId);
   if (state !== "ON" || !fields.includes("transport")) return null;
   const [s, villages, routes, billed] = await Promise.all([
     prisma.student.findUniqueOrThrow({
@@ -345,7 +348,7 @@ export const studentTransportForm = async (userId: number, studentId: number) =>
 export const saveStudentDetails = async (actor: Actor, studentId: number, values: Record<string, unknown>) => {
   const student = await prisma.student.findUnique({ where: { id: studentId }, select: { classSectionId: true } });
   if (!student) throw httpError(404, "Student not found");
-  const { fields } = await sheetAccess(actor.id, student.classSectionId);
+  const { fields } = await sheetAccess(actor, student.classSectionId);
   if (!fields.includes("transport")) throw httpError(403, "Changing transport isn't allowed for you. Please contact the school office.");
   const r = await saveClassSheet(actor, student.classSectionId, { rows: [{ id: studentId, values }] });
   if (!r.saved) throw httpError(400, Object.values(r.errors).flat().join(" ") || r.message);

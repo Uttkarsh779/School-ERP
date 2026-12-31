@@ -126,6 +126,7 @@ function App() {
           <Route path="/admin/class-sections/:id/subjects" element={<RequirePermission perm="academics.edit"><ClassSubjectsPage /></RequirePermission>} />
           <Route path="/admin/staff" element={<RequirePermission perm="staff.view"><StaffPage /></RequirePermission>} />
           <Route path="/admin/students" element={<RequirePermission perm="students.view"><StudentsPage /></RequirePermission>} />
+          <Route path="/admin/students/bulk-edit" element={<RequirePermission perm="owner"><ClassSheetPage admin /></RequirePermission>} />
           <Route path="/admin/students/:id" element={<RequirePermission perm="students.view"><StudentDetailPage /></RequirePermission>} />
           <Route path="/admin/timetable" element={<RequirePermission perm="academics.edit"><AdminTimetablePage /></RequirePermission>} />
           <Route path="/admin/attendance" element={<RequirePermission perm="attendance"><AdminAttendancePage /></RequirePermission>} />

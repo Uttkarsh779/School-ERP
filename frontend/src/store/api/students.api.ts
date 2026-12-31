@@ -31,6 +31,11 @@ export type CreateStudentInput = StudentProfileInput & {
   rollNo: string;
   classSectionId: number;
   admissionNo: string;
+  transportVillageId?: number | null;
+  transportRouteId?: number | null;
+  transportStartDate?: string;
+  transportPolicy?: "FULL_MONTH" | "PRORATED" | "NEXT_PERIOD";
+  transportOtherPlace?: string;
 };
 
 type StatusCounts = { PRESENT: number; ABSENT: number; LATE: number; LEAVE: number };
@@ -204,7 +209,7 @@ export const studentsApi = erpApi.injectEndpoints({
     createStudent: builder.mutation<IStudent, CreateStudentInput>({
       query: (body) => ({ url: "students", method: "POST", body }),
       transformResponse: (res: ApiEnvelope<IStudent>) => res.data,
-      invalidatesTags: ["Student"],
+      invalidatesTags: ["Student", "Transport"],
     }),
     updateStudent: builder.mutation<IStudent, { id: number } & Partial<CreateStudentInput>>({
       query: ({ id, ...body }) => ({ url: `students/${id}`, method: "PATCH", body }),

@@ -21,6 +21,12 @@ export interface StudentFormValues {
   nationality: string;
   previousSchool: string;
   houseId: string;
+  usesTransport: string;
+  transportVillageId: string;
+  transportOtherPlace: string;
+  transportRouteId: string;
+  transportStartDate: string;
+  transportPolicy: string;
 }
 
 export const emptyStudentFormValues: StudentFormValues = {
@@ -44,4 +50,10 @@ export const emptyStudentFormValues: StudentFormValues = {
   nationality: "Indian",
   previousSchool: "",
   houseId: "",
+  usesTransport: "no",
+  transportVillageId: "",
+  transportOtherPlace: "",
+  transportRouteId: "",
+  transportStartDate: new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10),
+  transportPolicy: "FULL_MONTH",
 };

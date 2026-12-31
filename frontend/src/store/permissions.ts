@@ -50,7 +50,7 @@ export const PERMISSIONS = {
   "fees.view": [SA, AD, PR, AC],
   "fees.collect": [SA, AD, AC],
   "fees.configure": [SA],
-  "fees.waive": [SA],
+  "fees.waive": [SA, AC],
   accounts: [SA, AD, AC],
   "transport.view": [SA, AD, PR, AC],
   "transport.edit": [SA, AD],

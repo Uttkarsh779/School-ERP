@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Button, Card, EmptyState, Icon, PageHeader, Select, Spinner } from "../../../../components/ui";
-import { useGetMyClassSectionsQuery } from "../../../../store/api/classSections.api";
+import { useGetClassSectionsQuery, useGetMyClassSectionsQuery } from "../../../../store/api/classSections.api";
 import { useGetClassSheetQuery, useSaveClassSheetMutation, type ClassSheet, type ClassSheetRow } from "../../../../store/api/studentEdit.api";
 import styles from "./ClassSheetPage.module.css";
 
@@ -50,20 +50,23 @@ const initialCells = (row: ClassSheetRow, fields: string[]): Cells => Object.fro
 const errorsOf = (e: unknown) => (e as { data?: { data?: { errors?: Record<string, string[]> } } })?.data?.data?.errors ?? null;
 const messageOf = (e: unknown, fallback: string) => (e as { data?: { message?: string } })?.data?.message ?? fallback;
 
-const ClassSheetPage = () => {
+const ClassSheetPage = ({ admin = false }: { admin?: boolean }) => {
   const [params, setParams] = useSearchParams();
-  const { data: classes = [], isLoading: classesLoading } = useGetMyClassSectionsQuery();
+  const { data: myClasses = [], isLoading: myLoading } = useGetMyClassSectionsQuery(undefined, { skip: admin });
+  const { data: allClasses = [], isLoading: allLoading } = useGetClassSectionsQuery(undefined, { skip: !admin });
+  const classes = admin ? allClasses : myClasses;
+  const classesLoading = admin ? allLoading : myLoading;
   const classId = Number(params.get("classSectionId")) || classes[0]?.id || 0;
   const { data: sheet, isFetching, isError, error, refetch } = useGetClassSheetQuery(classId, { skip: !classId, refetchOnMountOrArgChange: true });
 
   return (
     <div className={styles.page}>
       <PageHeader
-        title="Class details"
-        subtitle="Your class's student details on one page. Correct what's wrong and save once."
+        title={admin ? "Bulk Edit Class Details" : "Class details"}
+        subtitle={admin ? "Edit student details, transport (village & trip), and previous dues for a whole class at once." : "Your class's student details on one page. Correct what's wrong and save once."}
         actions={
-          <Link to={`/teacher/students${classId ? `?classSectionId=${classId}` : ""}`}>
-            <Button variant="outline" icon={<Icon name="arrowLeft" size={14} />}>My Students</Button>
+          <Link to={admin ? "/admin/students" : `/teacher/students${classId ? `?classSectionId=${classId}` : ""}`}>
+            <Button variant="outline" icon={<Icon name="arrowLeft" size={14} />}>{admin ? "Students" : "My Students"}</Button>
           </Link>
         }
       />

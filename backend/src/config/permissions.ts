@@ -50,7 +50,7 @@ export const PERMISSIONS = {
   "fees.view": [SA, AD, PR, AC], // overview, dues, bills, ledgers, receipts, reports
   "fees.collect": [SA, AD, AC], // take payments, generate bills, extend due dates, late-fee and small-balance waivers
   "fees.configure": [SA], // fee heads, structures, late-fee rules, billing settings, transport fares
-  "fees.waive": [SA], // any other waiver or discount
+  "fees.waive": [SA, AC], // any other waiver or discount
   accounts: [SA, AD, AC], // expense and income vouchers (voiding is Super Admin)
   "transport.view": [SA, AD, PR, AC],
   "transport.edit": [SA, AD],
