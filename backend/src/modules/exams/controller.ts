@@ -242,10 +242,11 @@ export const postExamResults = async (req: CustomRequest, res: Response): Promis
   }
 
   const role = req.user!.role;
-  if (role !== "TEACHER") {
+  const adminOverride = isSchoolWide(role);
+  if (role !== "TEACHER" && !adminOverride) {
     res.status(403).json({
       success: false,
-      message: "Forbidden: Admins have read-only access. Only assigned subject teachers can enter or modify marks.",
+      message: "Forbidden: Only Super Admin, Admin, Principal, or assigned subject teachers can enter or modify marks.",
     });
     return;
   }
@@ -274,17 +275,19 @@ export const postExamResults = async (req: CustomRequest, res: Response): Promis
     ).map((s: any) => s.id)
   );
 
-  const staff = await findStaffByUserId(req.user!.id);
-  if (!staff) {
-    res.status(403).json({ success: false, message: "Forbidden: Staff profile not found" });
-    return;
-  }
+  let staffId: number | null = null;
+  if (!adminOverride) {
+    const staff = await findStaffByUserId(req.user!.id);
+    if (!staff) {
+      res.status(403).json({ success: false, message: "Forbidden: Staff profile not found" });
+      return;
+    }
+    staffId = staff.id;
 
-  const staffId = staff.id;
-
-  if (!(await isTeacherLinkedToClassSection(staff.id, exam.classSectionId))) {
-    res.status(403).json({ success: false, message: "Forbidden: You are not assigned to this class section" });
-    return;
+    if (!(await isTeacherLinkedToClassSection(staff.id, exam.classSectionId))) {
+      res.status(403).json({ success: false, message: "Forbidden: You are not assigned to this class section" });
+      return;
+    }
   }
 
   const enteredByUserId = req.user!.id;
@@ -314,7 +317,7 @@ export const postExamResults = async (req: CustomRequest, res: Response): Promis
       }
       row.maxMarks = subjectMax;
       if (row.clear) {
-        if (!(await isTeacherAssignedToSubject(staffId, Number(row.subjectId)))) {
+        if (!adminOverride && !(await isTeacherAssignedToSubject(staffId!, Number(row.subjectId)))) {
           outcomes.push({ studentId: row.studentId, subjectId: row.subjectId, success: false, message: "You aren't the allocated teacher for this subject" });
           continue;
         }
@@ -344,9 +347,8 @@ export const postExamResults = async (req: CustomRequest, res: Response): Promis
         continue;
       }
 
-      // Only the teacher allocated to the subject may enter it - the class teacher included
-      // (they can view every subject of their class, but edit only the ones they teach).
-      if (!(await isTeacherAssignedToSubject(staffId, Number(row.subjectId)))) {
+      // Only the teacher allocated to the subject may enter it (unless Super Admin / Admin / Principal).
+      if (!adminOverride && !(await isTeacherAssignedToSubject(staffId!, Number(row.subjectId)))) {
         outcomes.push({
           studentId: row.studentId,
           subjectId: row.subjectId,

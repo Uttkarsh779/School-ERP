@@ -7,6 +7,7 @@ import { useGetExamsQuery, useSetExamLockMutation, useSetResultsPublishedMutatio
 import { useDeleteExamMutation, useGetExamMetaQuery, useGetExamPlanQuery, type PlanGroup } from "../../../../store/api/examPlan.api";
 import styles from "./AdminExamsPage.module.css";
 import AdmitCardModal from "./AdmitCardModal";
+import AdminMarksModal from "./AdminMarksModal";
 import ExamGroupCard, { type ExamGroup } from "./ExamGroupCard";
 import { classLabelOf, STATUS_LABEL, statusOf, type ExamStatus } from "./examStatus";
 import ExamProgressModal from "./ExamProgressModal";
@@ -90,6 +91,7 @@ const AdminExamsPage = () => {
   const [planOpen, setPlanOpen] = useState(false);
   const [editGroup, setEditGroup] = useState<PlanGroup | null>(null);
   const [subjectsExam, setSubjectsExam] = useState<IExam | null>(null);
+  const [marksExam, setMarksExam] = useState<IExam | null>(null);
   const [admitExam, setAdmitExam] = useState<IExam | null>(null);
   const [progressExam, setProgressExam] = useState<IExam | null>(null);
   const [resultsExamId, setResultsExamId] = useState<number | null>(null);
@@ -347,6 +349,7 @@ const AdminExamsPage = () => {
                     onPublishAll={(list) => setBulk({ action: "publish", exams: list })}
                     onProgress={setProgressExam}
                     onResults={(e) => setResultsExamId(e.id)}
+                    onEnterMarks={setMarksExam}
                     onMaxMarks={setSubjectsExam}
                     onDateSheet={setAdmitExam}
                     onLock={setPendingLock}
@@ -375,6 +378,7 @@ const AdminExamsPage = () => {
       {planOpen && <PlanExamModal onClose={() => setPlanOpen(false)} />}
       {editGroup && <PlanExamModal group={editGroup} onClose={() => setEditGroup(null)} />}
       {subjectsExam && <ExamSubjectsModal examId={subjectsExam.id} title={`${subjectsExam.name} · ${classLabelOf(subjectsExam)}`} siblings={siblingsOf(subjectsExam)} onClose={() => setSubjectsExam(null)} />}
+      {marksExam && <AdminMarksModal exam={marksExam} onClose={() => setMarksExam(null)} />}
 
       {pendingPublish && (
         <ConfirmDialog

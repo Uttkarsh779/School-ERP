@@ -26,6 +26,7 @@ export interface ExamGroup {
 export interface ExamRowActions {
   onProgress: (e: IExam) => void;
   onResults: (e: IExam) => void;
+  onEnterMarks: (e: IExam) => void;
   onMaxMarks: (e: IExam) => void;
   onDateSheet: (e: IExam) => void;
   onLock: (e: IExam) => void;
@@ -184,6 +185,7 @@ const ExamGroupCard = ({ group, open, onToggle, coordinator, publisher, lockingI
                     {(() => {
                       // Less frequent actions live in a small menu so each row stays calm.
                       const more = [
+                        coordinator && status !== "published" && !exam.isLocked && { label: "Enter marks", run: () => row.onEnterMarks(exam) },
                         coordinator && !isClassTest && { label: "Max marks", run: () => row.onMaxMarks(exam) },
                         coordinator && !isClassTest && { label: exam.admitCard ? "Date sheet & admit cards" : "Date sheet", run: () => row.onDateSheet(exam) },
                         coordinator && !isClassTest && status !== "published" && { label: exam.isLocked ? "Unlock marks" : "Lock marks", run: () => row.onLock(exam), disabled: lockingId === exam.id },

@@ -47,7 +47,11 @@ export const assertCanViewClassResults = async (actor: Actor, classSectionId: nu
   throw httpError(403, "Only the class teacher and the exam coordinator see the whole class's results");
 };
 
+const isOfficeOverride = (actor: Actor) =>
+  actor.role === "SUPER_ADMIN" || actor.role === "ADMIN" || actor.role === "PRINCIPAL";
+
 const assertSubjectTeacher = async (actor: Actor, subjectId: number) => {
+  if (isOfficeOverride(actor)) return;
   const staff = await staffFor(actor);
   if (!staff || !(await isTeacherAssignedToSubject(staff.id, subjectId))) throw httpError(403, "Only the subject's teacher can enter these marks");
 };
@@ -458,7 +462,7 @@ export const getAssessmentSheet = async (actor: Actor, classSectionId: number, t
     scheme: result.scheme,
     exams: result.exams,
     published,
-    canEdit: !published && !!staff && (await isTeacherAssignedToSubject(staff.id, subjectId)),
+    canEdit: !published && (isOfficeOverride(actor) || (!!staff && (await isTeacherAssignedToSubject(staff.id, subjectId)))),
     students: result.students.map((s) => {
       const sub = s.subjects.find((x) => x.subjectId === subjectId)!;
       return { student: { id: s.student.id, name: s.student.name, rollNo: s.student.rollNo }, components: sub.components, paSuggested: sub.paSuggested, paAdjusted: sub.paAdjusted, pa: sub.pa, exam: sub.exam, total: sub.total, grade: sub.grade };
@@ -550,6 +554,7 @@ export const saveAdjustments = async (actor: Actor, body: any) => {
 // --- Term remarks and co-scholastic grades (class teacher) ---------------------------------
 
 const assertClassTeacher = async (actor: Actor, classSectionId: number) => {
+  if (isOfficeOverride(actor)) return;
   const staff = await staffFor(actor);
   if (!staff || !(await isClassTeacherOfSection(staff.id, classSectionId))) throw httpError(403, "Only the class teacher writes report-card remarks");
 };
@@ -573,7 +578,7 @@ export const getTermRemarks = async (actor: Actor, classSectionId: number, term:
     coScale: scheme.coScale,
     grades: scheme.coScale === 5 ? ["A", "B", "C", "D", "E"] : ["A", "B", "C"],
     terms: scheme.terms,
-    canEdit: !!staff && (await isClassTeacherOfSection(staff.id, classSectionId)) && !(await publication(classSectionId, term)) && !(await publication(classSectionId, 0)),
+    canEdit: (isOfficeOverride(actor) || (!!staff && (await isClassTeacherOfSection(staff.id, classSectionId)))) && !(await publication(classSectionId, term)) && !(await publication(classSectionId, 0)),
     students: students
       .map((s) => {
         const r = byStudent.get(s.id);
